@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BootScene } from './scenes/BootScene';
+import { BattleScene } from './scenes/BattleScene';
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -11,5 +11,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene],
+  scene: [BattleScene],
 });
