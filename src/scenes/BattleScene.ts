@@ -1,19 +1,35 @@
 import Phaser from 'phaser';
 import { Battle } from '../battle/Battle';
-import type { Unit } from '../battle/types';
+import { chooseAiAction } from '../battle/ai';
+import { STATUS_LABELS } from '../battle/status';
+import { createUnit } from '../data';
+import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
+
 interface UnitView {
   unit: Unit;
+  x: number;
+  y: number;
   box: Phaser.GameObjects.Rectangle;
   hpBar: Phaser.GameObjects.Rectangle;
+  hpText: Phaser.GameObjects.Text;
+  statusText: Phaser.GameObjects.Text;
 }
 
-const HP_BAR_WIDTH = 110;
+const BOX = 96;
+const PLAYER_X = 300;
+const ENEMY_X = 980;
 
 export class BattleScene extends Phaser.Scene {
   private battle!: Battle;
   private views = new Map<string, UnitView>();
   private info!: Phaser.GameObjects.Text;
+  private orderText!: Phaser.GameObjects.Text;
+  private hint!: Phaser.GameObjects.Text;
+  private menu: Phaser.GameObjects.Text[] = [];
   private busy = false;
+  private pendingSkill: SkillDef | null = null;
+  private currentActorId: string | null = null;
+  private targetIds: string[] = [];
 
   constructor() {
     super('Battle');
@@ -21,16 +37,29 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     this.views.clear();
+    this.menu = [];
     this.busy = false;
+    this.pendingSkill = null;
+    this.currentActorId = null;
+    this.targetIds = [];
 
-    const units: Unit[] = [
-      { id: 'p1', name: 'Kahraman', team: 'player', maxHp: 100, hp: 100, atk: 22, def: 6, spd: 12 },
-      { id: 'e1', name: 'Goblin', team: 'enemy', maxHp: 80, hp: 80, atk: 18, def: 4, spd: 9 },
-    ];
+    this.battle = new Battle([
+      createUnit('knight', 'p1', 'player'),
+      createUnit('mage', 'p2', 'player'),
+      createUnit('healer', 'p3', 'player'),
+      createUnit('goblin', 'e1', 'enemy'),
+      createUnit('orc', 'e2', 'enemy'),
+      createUnit('goblin', 'e3', 'enemy'),
+    ]);
 
-    this.battle = new Battle(units);
     this.info = this.add
-      .text(640, 60, '', { fontSize: '28px', color: '#ffffff' })
+      .text(640, 40, '', { fontSize: '28px', color: '#ffffff' })
+      .setOrigin(0.5);
+    this.orderText = this.add
+      .text(640, 80, '', { fontSize: '18px', color: '#aaaaaa' })
+      .setOrigin(0.5);
+    this.hint = this.add
+      .text(640, 640, '', { fontSize: '18px', color: '#cccccc' })
       .setOrigin(0.5);
 
     this.spawnViews();
@@ -40,124 +69,326 @@ export class BattleScene extends Phaser.Scene {
   private spawnViews() {
     (['player', 'enemy'] as const).forEach((team) => {
       const members = this.battle.units.filter((u) => u.team === team);
-      const x = team === 'player' ? 300 : 980;
-      const color = team === 'player' ? 0x4cc9f0 : 0xf72585;
+      const x = team === 'player' ? PLAYER_X : ENEMY_X;
 
       members.forEach((unit, i) => {
         const y = 360 + (i - (members.length - 1) / 2) * 170;
-        const box = this.add.rectangle(x, y, 110, 110, color);
-        this.add.rectangle(x, y + 80, HP_BAR_WIDTH, 12, 0x333333);
-        const hpBar = this.add
-          .rectangle(x - HP_BAR_WIDTH / 2, y + 80, HP_BAR_WIDTH, 12, 0x57cc99)
-          .setOrigin(0, 0.5);
-        this.add
-          .text(x, y - 85, unit.name, { fontSize: '20px', color: '#ffffff' })
+
+        const box = this.add.rectangle(x, y, BOX, BOX, unit.color);
+        box.setInteractive({ useHandCursor: true });
+        box.on('pointerdown', () => this.onUnitClicked(unit));
+
+        const statusText = this.add
+          .text(x, y, '', {
+            fontSize: '14px',
+            color: '#ffffff',
+            stroke: '#000000',
+            strokeThickness: 3,
+            align: 'center',
+          })
           .setOrigin(0.5);
 
-        // Düşmanlara tıklayarak hedef seçilir
-        if (team === 'enemy') {
-          box.setInteractive({ useHandCursor: true });
-          box.on('pointerdown', () => {
-            if (this.busy || unit.hp <= 0) return;
-            if (this.battle.currentUnit().team !== 'player') return;
-            this.doAttack(unit.id);
-          });
-        }
+        this.add
+          .text(x, y - 62, unit.name, { fontSize: '18px', color: '#ffffff' })
+          .setOrigin(0.5);
+        this.add.rectangle(x, y + 62, BOX, 10, 0x333333);
+        const hpBar = this.add
+          .rectangle(x - BOX / 2, y + 62, BOX, 10, 0x57cc99)
+          .setOrigin(0, 0.5);
+        const hpText = this.add
+          .text(x, y + 80, `${unit.hp}/${unit.maxHp}`, { fontSize: '15px', color: '#cccccc' })
+          .setOrigin(0.5);
 
-        this.views.set(unit.id, { unit, box, hpBar });
+        this.views.set(unit.id, { unit, x, y, box, hpBar, hpText, statusText });
       });
     });
   }
 
+  // ---------- Tur akışı ----------
+
   private startTurn() {
+    this.clearMenu();
+    this.pendingSkill = null;
+    this.targetIds = [];
+
     const winner = this.battle.winner;
     if (winner) {
+      this.currentActorId = null;
+      this.refreshStrokes();
       this.showResult(winner === 'player');
       return;
     }
 
-    const current = this.battle.currentUnit();
-    this.highlight(current.id);
+    const turn = this.battle.beginTurn();
+    const actor = this.battle.units.find((u) => u.id === turn.actorId)!;
+    const view = this.views.get(actor.id)!;
 
-    if (current.team === 'player') {
-      this.info.setText(`${current.name} sırası - hedef seçmek için düşmana tıkla`);
+    this.currentActorId = actor.id;
+    this.busy = true;
+    this.refreshStrokes();
+    this.updateOrderText();
+
+    if (turn.poison > 0) {
+      this.refreshView(view);
+      this.floatText(view, `-${turn.poison}`, '#a7c957');
+      this.info.setText(`${actor.name} zehirden ${turn.poison} hasar aldı`);
+      this.time.delayedCall(900, () => this.afterTick(turn, actor, view));
     } else {
-      this.info.setText(`${current.name} saldırıyor...`);
-      this.busy = true;
+      this.afterTick(turn, actor, view);
+    }
+  }
+
+  // Zehir/sersemlik işlendikten sonra: ölüm, atlama ya da normal hamle
+  private afterTick(turn: TurnStart, actor: Unit, view: UnitView) {
+    if (turn.died) {
+      view.box.setAlpha(0.15);
+      this.refreshView(view);
+      this.info.setText(`${actor.name} zehirden öldü`);
+      this.time.delayedCall(800, () => this.startTurn());
+      return;
+    }
+
+    if (turn.stunned) {
+      this.info.setText(`${actor.name} sersemlemiş, sırasını kaybetti`);
+      this.floatText(view, 'Sersem!', '#ffffff');
+      this.time.delayedCall(900, () => {
+        this.refreshView(view);
+        this.startTurn();
+      });
+      return;
+    }
+
+    this.refreshView(view);
+
+    if (actor.team === 'player') {
+      this.busy = false;
+      this.info.setText(`${actor.name} sırası - bir yetenek seç`);
+      this.showMenu(actor);
+    } else {
+      this.info.setText(`${actor.name} hamle yapıyor...`);
       this.time.delayedCall(800, () => {
-        const targets = this.battle.units.filter((u) => u.team === 'player' && u.hp > 0);
-        const target = Phaser.Utils.Array.GetRandom(targets);
-        this.doAttack(target.id);
+        const choice = chooseAiAction(this.battle, actor);
+        this.execute(choice.skillId, choice.targetId);
       });
     }
   }
 
-  private doAttack(targetId: string) {
+  private execute(skillId: string, targetId?: string) {
     this.busy = true;
-    const attacker = this.battle.currentUnit();
-    const av = this.views.get(attacker.id)!;
-    const tv = this.views.get(targetId)!;
-    const dir = attacker.team === 'player' ? 1 : -1;
+    this.clearMenu();
+    this.pendingSkill = null;
+    this.targetIds = [];
+    this.refreshStrokes();
+
+    const actor = this.battle.currentUnit();
+    const result = this.battle.useSkill(skillId, targetId);
+    this.info.setText(`${actor.name}: ${result.skill.name}`);
+    this.animate(actor, result);
+  }
+
+  // ---------- Oyuncu girdisi ----------
+
+  private describe(skill: SkillDef): string {
+    const parts = [skill.description];
+    if (skill.accuracy !== undefined && skill.accuracy < 1) {
+      parts.push(`İsabet %${Math.round(skill.accuracy * 100)}`);
+    }
+    if (skill.cooldown > 0) parts.push(`Bekleme ${skill.cooldown}`);
+    return parts.join('  |  ');
+  }
+
+  private showMenu(actor: Unit) {
+    const count = actor.skills.length;
+    actor.skills.forEach((skill, i) => {
+      const x = 640 + (i - (count - 1) / 2) * 270;
+      const cd = actor.cooldowns[skill.id] ?? 0;
+      const usable = cd === 0;
+      const label = usable ? skill.name : `${skill.name} (${cd})`;
+
+      const btn = this.add
+        .text(x, 676, label, {
+          fontSize: '20px',
+          color: usable ? '#ffffff' : '#777777',
+          backgroundColor: usable ? '#3a3f5c' : '#22242f',
+          padding: { x: 14, y: 10 },
+        })
+        .setOrigin(0.5);
+
+      btn.setInteractive({ useHandCursor: usable });
+      if (usable) btn.on('pointerdown', () => this.onSkillClicked(actor, skill));
+      btn.on('pointerover', () => this.hint.setText(this.describe(skill)));
+      btn.on('pointerout', () => this.hint.setText(''));
+
+      this.menu.push(btn);
+    });
+  }
+
+  private onSkillClicked(actor: Unit, skill: SkillDef) {
+    if (this.busy) return;
+
+    if (!this.battle.needsTarget(skill)) {
+      this.execute(skill.id);
+      return;
+    }
+
+    // Aynı yeteneğe tekrar tıklamak seçimi iptal eder
+    if (this.pendingSkill?.id === skill.id) {
+      this.pendingSkill = null;
+      this.targetIds = [];
+      this.refreshStrokes();
+      this.info.setText(`${actor.name} sırası - bir yetenek seç`);
+      return;
+    }
+
+    this.pendingSkill = skill;
+    this.targetIds = this.battle.validTargets(actor, skill).map((u) => u.id);
+    this.refreshStrokes();
+    this.info.setText(`${skill.name} - hedef seç (iptal için yeteneğe tekrar tıkla)`);
+  }
+
+  private onUnitClicked(unit: Unit) {
+    if (this.busy || !this.pendingSkill) return;
+    if (!this.targetIds.includes(unit.id)) return;
+    this.execute(this.pendingSkill.id, unit.id);
+  }
+
+  // ---------- Animasyon ----------
+
+  private animate(actor: Unit, result: ActionResult) {
+    const av = this.views.get(actor.id)!;
+    const done = () => {
+      this.busy = false;
+      this.startTurn();
+    };
+
+    // Hasar vermeyen yetenekler: olduğu yerde büyüme animasyonu
+    if (result.skill.effect !== 'damage') {
+      this.tweens.add({
+        targets: av.box,
+        scale: 1.25,
+        duration: 200,
+        yoyo: true,
+        hold: 100,
+        onYoyo: () => this.showHits(result),
+        onComplete: done,
+      });
+      return;
+    }
+
+    const targetViews = result.hits.map((h) => this.views.get(h.targetId)!);
+    const tx = targetViews.reduce((s, v) => s + v.x, 0) / targetViews.length;
+    const ty = targetViews.reduce((s, v) => s + v.y, 0) / targetViews.length;
+    const dir = actor.team === 'player' ? 1 : -1;
 
     this.tweens.add({
-      targets: av.box,
-      x: tv.box.x - dir * 130,
+      targets: [av.box, av.statusText],
+      x: tx - dir * 130,
+      y: ty,
       duration: 250,
       yoyo: true,
       hold: 100,
       ease: 'Quad.easeOut',
-      onYoyo: () => this.applyHit(targetId),
-      onComplete: () => {
-        this.busy = false;
-        this.startTurn();
-      },
+      onYoyo: () => this.showHits(result),
+      onComplete: done,
     });
   }
 
-  private applyHit(targetId: string) {
-    const event = this.battle.attack(targetId);
-    const tv = this.views.get(targetId)!;
+  private showHits(result: ActionResult) {
+    result.hits.forEach((hit) => {
+      const tv = this.views.get(hit.targetId)!;
 
-    tv.hpBar.width = HP_BAR_WIDTH * (tv.unit.hp / tv.unit.maxHp);
+      if (hit.missed) {
+        this.floatText(tv, 'IŞKA', '#cccccc');
+        return;
+      }
 
-    const dmgText = this.add
-      .text(tv.box.x, tv.box.y - 40, `-${event.damage}`, {
-        fontSize: '32px',
-        color: '#ffd166',
+      if (hit.kind === 'damage') {
+        this.floatText(
+          tv,
+          `${hit.crit ? 'KRİTİK ' : ''}-${hit.amount}`,
+          hit.crit ? '#ff9f1c' : '#ffd166',
+          hit.crit ? 38 : 32,
+        );
+        this.tweens.add({
+          targets: tv.box,
+          alpha: 0.3,
+          duration: 60,
+          yoyo: true,
+          repeat: 2,
+          onComplete: () => tv.box.setAlpha(hit.targetDied ? 0.15 : 1),
+        });
+      } else if (hit.kind === 'heal') {
+        this.floatText(tv, `+${hit.amount}`, '#57cc99');
+      } else if (hit.applied.length === 0) {
+        this.floatText(tv, 'Etkisiz', '#cccccc', 22);
+      }
+
+      hit.applied.forEach((type, i) => {
+        this.floatText(tv, STATUS_LABELS[type], '#9bf6ff', 20, 26 * (i + 1) - 10);
+      });
+    });
+
+    const av = this.views.get(result.actorId)!;
+    result.selfApplied.forEach((type, i) => {
+      this.floatText(av, STATUS_LABELS[type], '#9bf6ff', 20, 26 * i);
+    });
+
+    // Tüm can çubuklarını ve durum yazılarını güncelle
+    this.views.forEach((v) => this.refreshView(v));
+  }
+
+  // ---------- Yardımcılar ----------
+
+  private refreshView(v: UnitView) {
+    const u = v.unit;
+    v.hpBar.width = BOX * (u.hp / u.maxHp);
+    v.hpText.setText(`${u.hp}/${u.maxHp}`);
+    v.statusText.setText(u.statuses.map((s) => `${STATUS_LABELS[s.type]} ${s.turns}`).join('\n'));
+    if (u.hp <= 0) v.box.disableInteractive();
+  }
+
+  private floatText(view: UnitView, text: string, color: string, size = 32, offsetY = 0) {
+    const t = this.add
+      .text(view.x, view.y - 40 + offsetY, text, {
+        fontSize: `${size}px`,
+        color,
+        stroke: '#000000',
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
     this.tweens.add({
-      targets: dmgText,
-      y: dmgText.y - 60,
+      targets: t,
+      y: t.y - 60,
       alpha: 0,
-      duration: 700,
-      onComplete: () => dmgText.destroy(),
+      duration: 900,
+      onComplete: () => t.destroy(),
     });
-
-    this.tweens.add({
-      targets: tv.box,
-      alpha: 0.3,
-      duration: 60,
-      yoyo: true,
-      repeat: 2,
-      onComplete: () => tv.box.setAlpha(event.targetDied ? 0.15 : 1),
-    });
-
-    if (event.targetDied) tv.box.disableInteractive();
   }
 
-  private highlight(currentId: string) {
+  private refreshStrokes() {
     this.views.forEach((v, id) => {
-      if (id === currentId) v.box.setStrokeStyle(4, 0xffffff);
+      if (this.targetIds.includes(id)) v.box.setStrokeStyle(4, 0xffd166);
+      else if (id === this.currentActorId) v.box.setStrokeStyle(4, 0xffffff);
       else v.box.setStrokeStyle();
     });
   }
 
+  private updateOrderText() {
+    const names = this.battle.turnOrder().map((u) => u.name).join('  ›  ');
+    this.orderText.setText(`Tur ${this.battle.round}  |  Sıra: ${names}`);
+  }
+
+  private clearMenu() {
+    this.menu.forEach((b) => b.destroy());
+    this.menu = [];
+    this.hint.setText('');
+  }
+
   private showResult(playerWon: boolean) {
-    this.views.forEach((v) => v.box.setStrokeStyle());
     this.info.setText(playerWon ? 'ZAFER!' : 'YENİLGİ...');
+    this.orderText.setText('');
     this.add
-      .text(640, 640, 'Tekrar oynamak için tıkla', { fontSize: '24px', color: '#aaaaaa' })
+      .text(640, 676, 'Tekrar oynamak için tıkla', { fontSize: '24px', color: '#aaaaaa' })
       .setOrigin(0.5);
     this.input.once('pointerdown', () => this.scene.restart());
   }

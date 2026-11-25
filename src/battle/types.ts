@@ -1,20 +1,85 @@
 export type Team = 'player' | 'enemy';
+export type SkillEffect = 'damage' | 'heal' | 'support';
+export type TargetType = 'enemy' | 'allEnemies' | 'ally' | 'allAllies';
+export type StatusType = 'poison' | 'stun' | 'atkUp' | 'atkDown' | 'defUp' | 'defDown';
+
+// Bir yeteneğin uyguladığı durum etkisi
+export interface StatusApply {
+  type: StatusType;
+  turns: number; // kaç tur sürer
+  value?: number; // zehir: maxHp oranı, buff/debuff: stat oranı (0.3 = %30)
+  chance?: number; // 0-1 arası, varsayılan 1
+  onSelf?: boolean; // true ise hedefe değil kullanıcıya uygulanır
+}
+
+export interface SkillDef {
+  id: string;
+  name: string;
+  effect: SkillEffect;
+  target: TargetType;
+  power: number; // saldırı değeri çarpanı
+  cooldown: number;
+  description: string;
+  accuracy?: number; // 0-1 arası, varsayılan 1 (sadece hasar yeteneklerinde)
+  effects?: StatusApply[];
+}
+
+export interface CharacterDef {
+  id: string;
+  name: string;
+  color: string;
+  maxHp: number;
+  atk: number;
+  def: number;
+  spd: number;
+  crit?: number; // kritik şansı, varsayılan 0.1
+  skills: string[];
+}
+
+export interface ActiveStatus {
+  type: StatusType;
+  turns: number;
+  value: number;
+}
 
 export interface Unit {
   id: string;
   name: string;
   team: Team;
+  color: number;
   maxHp: number;
   hp: number;
   atk: number;
   def: number;
   spd: number;
+  crit: number;
+  skills: SkillDef[];
+  cooldowns: Record<string, number>;
+  statuses: ActiveStatus[];
 }
 
-export interface BattleEvent {
-  attackerId: string;
+export interface HitResult {
   targetId: string;
-  damage: number;
+  amount: number;
+  kind: SkillEffect;
   targetHp: number;
   targetDied: boolean;
+  missed: boolean;
+  crit: boolean;
+  applied: StatusType[]; // bu vuruşla hedefe uygulanan etkiler
+}
+
+export interface ActionResult {
+  actorId: string;
+  skill: SkillDef;
+  hits: HitResult[];
+  selfApplied: StatusType[]; // kullanıcıya uygulanan etkiler
+}
+
+// Bir birimin sırası başlarken olanlar
+export interface TurnStart {
+  actorId: string;
+  poison: number; // zehirden alınan hasar (0 = yok)
+  died: boolean; // zehirden öldü mü
+  stunned: boolean; // sersemlemiş, sırasını kaybediyor
 }

@@ -1,16 +1,34 @@
-import type { BattleEvent, Team, Unit } from './types';
+import { hasStatus, statMultiplier } from './status';
+import type {
+  ActionResult,
+  HitResult,
+  SkillDef,
+  StatusApply,
+  StatusType,
+  Team,
+  TurnStart,
+  Unit,
+} from './types';
+
+export const CRIT_MULTIPLIER = 1.5;
 
 export class Battle {
   readonly units: Unit[];
   round = 0;
   private queue: string[] = [];
+  private rng: () => number;
 
-  constructor(units: Unit[]) {
-    this.units = units.map((u) => ({ ...u }));
+  // rng parametresi test ve simülasyon için: sabit sayı üreten bir fonksiyon verilebilir
+  constructor(units: Unit[], rng: () => number = Math.random) {
+    this.units = units.map((u) => ({
+      ...u,
+      cooldowns: { ...u.cooldowns },
+      statuses: u.statuses.map((s) => ({ ...s })),
+    }));
+    this.rng = rng;
     this.nextRound();
   }
 
-  // Her tur başında canlı birimleri hıza göre sıralar
   private nextRound() {
     this.round++;
     this.queue = this.units
@@ -19,7 +37,6 @@ export class Battle {
       .map((u) => u.id);
   }
 
-  // Sırası gelen birim (ölmüş olanları atlar)
   currentUnit(): Unit {
     for (;;) {
       const id = this.queue[0];
@@ -34,22 +51,172 @@ export class Battle {
     }
   }
 
-  attack(targetId: string): BattleEvent {
-    const attacker = this.currentUnit();
-    const target = this.units.find((u) => u.id === targetId);
-    if (!target || target.hp <= 0) throw new Error('Geçersiz hedef');
-    if (target.team === attacker.team) throw new Error('Aynı takıma saldırılamaz');
+  turnOrder(): Unit[] {
+    return this.queue
+      .map((id) => this.units.find((u) => u.id === id)!)
+      .filter((u) => u.hp > 0);
+  }
 
-    const damage = Math.max(1, attacker.atk - target.def);
-    target.hp = Math.max(0, target.hp - damage);
+  // Sıra başlangıcı: zehir hasarı işler, sersemlemişse sırayı atlar.
+  // Her sıra için tam bir kez çağrılmalı.
+  beginTurn(): TurnStart {
+    const actor = this.currentUnit();
+    let poison = 0;
+
+    const p = actor.statuses.find((s) => s.type === 'poison');
+    if (p) {
+      poison = Math.max(1, Math.round(actor.maxHp * p.value));
+      actor.hp = Math.max(0, actor.hp - poison);
+    }
+
+    if (actor.hp === 0) {
+      actor.statuses = [];
+      this.queue.shift();
+      return { actorId: actor.id, poison, died: true, stunned: false };
+    }
+
+    const stunned = hasStatus(actor, 'stun');
+    if (stunned) this.finishTurn(actor);
+    return { actorId: actor.id, poison, died: false, stunned };
+  }
+
+  canUse(unit: Unit, skill: SkillDef): boolean {
+    return (unit.cooldowns[skill.id] ?? 0) === 0;
+  }
+
+  needsTarget(skill: SkillDef): boolean {
+    return skill.target === 'enemy' || skill.target === 'ally';
+  }
+
+  validTargets(actor: Unit, skill: SkillDef): Unit[] {
+    const enemyTeam: Team = actor.team === 'player' ? 'enemy' : 'player';
+    const team =
+      skill.target === 'enemy' || skill.target === 'allEnemies' ? enemyTeam : actor.team;
+    return this.units.filter((u) => u.team === team && u.hp > 0);
+  }
+
+  useSkill(skillId: string, targetId?: string): ActionResult {
+    const actor = this.currentUnit();
+    const skill = actor.skills.find((s) => s.id === skillId);
+    if (!skill) throw new Error('Yetenek bulunamadı');
+    if (!this.canUse(actor, skill)) throw new Error('Yetenek bekleme süresinde');
+
+    let targets = this.validTargets(actor, skill);
+    if (this.needsTarget(skill)) {
+      const chosen = targets.find((u) => u.id === targetId);
+      if (!chosen) throw new Error('Geçersiz hedef');
+      targets = [chosen];
+    }
+
+    const hits = targets.map((t) => this.resolveHit(actor, skill, t));
+
+    // Kullanıcının eski durumları ve bekleme süreleri burada sayılır.
+    // Yeni uygulanacak etkiler bundan sonra eklendiği için tam süre kalır.
+    this.finishTurn(actor);
+    if (skill.cooldown > 0) actor.cooldowns[skill.id] = skill.cooldown;
+
+    const effects = skill.effects ?? [];
+
+    for (const hit of hits) {
+      if (hit.missed) continue;
+      const target = this.units.find((u) => u.id === hit.targetId)!;
+      if (target.hp <= 0) continue;
+      for (const fx of effects) {
+        if (fx.onSelf) continue;
+        if (this.rng() < (fx.chance ?? 1)) {
+          this.addStatus(target, fx);
+          hit.applied.push(fx.type);
+        }
+      }
+    }
+
+    const selfApplied: StatusType[] = [];
+    if (hits.some((h) => !h.missed)) {
+      for (const fx of effects) {
+        if (!fx.onSelf) continue;
+        if (this.rng() < (fx.chance ?? 1)) {
+          this.addStatus(actor, fx);
+          selfApplied.push(fx.type);
+        }
+      }
+    }
+
+    return { actorId: actor.id, skill, hits, selfApplied };
+  }
+
+  // Sıra bitişi: bekleme sürelerini ve durum sürelerini bir azaltır, sırayı ilerletir
+  private finishTurn(actor: Unit) {
+    for (const id of Object.keys(actor.cooldowns)) {
+      if (actor.cooldowns[id] > 0) actor.cooldowns[id]--;
+    }
+    actor.statuses = actor.statuses
+      .map((s) => ({ ...s, turns: s.turns - 1 }))
+      .filter((s) => s.turns > 0);
     this.queue.shift();
+  }
+
+  private addStatus(target: Unit, fx: StatusApply) {
+    const value = fx.value ?? 0;
+    const existing = target.statuses.find((s) => s.type === fx.type);
+    if (existing) {
+      existing.turns = Math.max(existing.turns, fx.turns);
+      existing.value = Math.max(existing.value, value);
+    } else {
+      target.statuses.push({ type: fx.type, turns: fx.turns, value });
+    }
+  }
+
+  private resolveHit(actor: Unit, skill: SkillDef, target: Unit): HitResult {
+    const base = {
+      targetId: target.id,
+      missed: false,
+      crit: false,
+      applied: [] as StatusType[],
+    };
+
+    if (skill.effect === 'support') {
+      return { ...base, amount: 0, kind: 'support', targetHp: target.hp, targetDied: false };
+    }
+
+    if (skill.effect === 'heal') {
+      const before = target.hp;
+      const healAmount = Math.round(actor.atk * statMultiplier(actor, 'atk') * skill.power);
+      target.hp = Math.min(target.maxHp, target.hp + healAmount);
+      return {
+        ...base,
+        amount: target.hp - before,
+        kind: 'heal',
+        targetHp: target.hp,
+        targetDied: false,
+      };
+    }
+
+    // Hasar: önce isabet, sonra kritik
+    if (this.rng() >= (skill.accuracy ?? 1)) {
+      return {
+        ...base,
+        amount: 0,
+        kind: 'damage',
+        targetHp: target.hp,
+        targetDied: false,
+        missed: true,
+      };
+    }
+
+    const crit = this.rng() < actor.crit;
+    const raw =
+      actor.atk * statMultiplier(actor, 'atk') * skill.power * (crit ? CRIT_MULTIPLIER : 1);
+    const amount = Math.max(1, Math.round(raw - target.def * statMultiplier(target, 'def')));
+    target.hp = Math.max(0, target.hp - amount);
+    if (target.hp === 0) target.statuses = [];
 
     return {
-      attackerId: attacker.id,
-      targetId: target.id,
-      damage,
+      ...base,
+      amount,
+      kind: 'damage',
       targetHp: target.hp,
       targetDied: target.hp === 0,
+      crit,
     };
   }
 
