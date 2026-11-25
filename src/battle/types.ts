@@ -33,6 +33,7 @@ export interface CharacterDef {
   def: number;
   spd: number;
   crit?: number; // kritik şansı, varsayılan 0.1
+  playable?: boolean; // oyuncu takımı seçiminde görünür mü
   skills: string[];
 }
 
@@ -66,6 +67,7 @@ export interface HitResult {
   targetDied: boolean;
   missed: boolean;
   crit: boolean;
+
   applied: StatusType[]; // bu vuruşla hedefe uygulanan etkiler
 }
 

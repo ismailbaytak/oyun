@@ -1,8 +1,12 @@
 [
-  { "id": "knight", "name": "Şövalye", "color": "#4cc9f0", "maxHp": 120, "atk": 20, "def": 10, "spd": 8, "skills": ["strike", "heavy-blow", "stun-blow", "war-cry"] },
-  { "id": "archer", "name": "Okçu", "color": "#90be6d", "maxHp": 80, "atk": 24, "def": 5, "spd": 14, "crit": 0.2, "skills": ["arrow", "venom-arrow", "volley"] },
-  { "id": "mage", "name": "Büyücü", "color": "#b5179e", "maxHp": 70, "atk": 28, "def": 3, "spd": 10, "crit": 0.15, "skills": ["arcane-bolt", "fireball", "meteor", "weaken"] },
-  { "id": "healer", "name": "Şifacı", "color": "#f9c74f", "maxHp": 90, "atk": 18, "def": 6, "spd": 11, "skills": ["strike", "heal", "mass-heal"] },
+  { "id": "knight", "name": "Şövalye", "color": "#4cc9f0", "playable": true, "maxHp": 120, "atk": 20, "def": 10, "spd": 8, "skills": ["strike", "heavy-blow", "stun-blow", "war-cry"] },
+  { "id": "archer", "name": "Okçu", "color": "#90be6d", "playable": true, "maxHp": 80, "atk": 24, "def": 5, "spd": 14, "crit": 0.2, "skills": ["arrow", "venom-arrow", "volley"] },
+  { "id": "mage", "name": "Büyücü", "color": "#b5179e", "playable": true, "maxHp": 70, "atk": 28, "def": 3, "spd": 10, "crit": 0.15, "skills": ["arcane-bolt", "fireball", "meteor", "weaken"] },
+  { "id": "healer", "name": "Şifacı", "color": "#f9c74f", "playable": true, "maxHp": 90, "atk": 18, "def": 6, "spd": 11, "skills": ["strike", "heal", "mass-heal"] },
+  { "id": "rogue", "name": "Haydut", "color": "#2ec4b6", "playable": true, "maxHp": 75, "atk": 25, "def": 4, "spd": 15, "crit": 0.25, "skills": ["strike", "venom-arrow", "weaken"] },
+  { "id": "guardian", "name": "Muhafız", "color": "#8d99ae", "playable": true, "maxHp": 140, "atk": 15, "def": 12, "spd": 5, "skills": ["strike", "stun-blow", "war-cry"] },
+  { "id": "hexer", "name": "Cadı", "color": "#5e60ce", "playable": true, "maxHp": 85, "atk": 20, "def": 5, "spd": 12, "skills": ["arcane-bolt", "venom-arrow", "weaken"] },
+  { "id": "cleric", "name": "Rahip", "color": "#e9ecef", "playable": true, "maxHp": 95, "atk": 16, "def": 7, "spd": 10, "skills": ["strike", "heal", "war-cry"] },
   { "id": "goblin", "name": "Goblin", "color": "#f72585", "maxHp": 70, "atk": 18, "def": 4, "spd": 12, "skills": ["strike", "venom-arrow"] },
   { "id": "orc", "name": "Ork", "color": "#e63946", "maxHp": 140, "atk": 22, "def": 9, "spd": 6, "skills": ["strike", "heavy-blow", "stun-blow"] }
 ]

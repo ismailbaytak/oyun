@@ -3,7 +3,9 @@ import { Battle } from '../battle/Battle';
 import { chooseAiAction } from '../battle/ai';
 import { STATUS_LABELS } from '../battle/status';
 import { createUnit } from '../data';
+import { createButton } from '../ui/button';
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
+
 
 interface UnitView {
   unit: Unit;
@@ -30,9 +32,15 @@ export class BattleScene extends Phaser.Scene {
   private pendingSkill: SkillDef | null = null;
   private currentActorId: string | null = null;
   private targetIds: string[] = [];
+  private teamIds: string[] = [];
+  private enemyIds: string[] = [];
 
   constructor() {
     super('Battle');
+  }
+  init(data?: { team?: string[]; enemies?: string[] }) {
+    this.teamIds = data?.team ?? ['knight', 'mage', 'healer'];
+    this.enemyIds = data?.enemies ?? ['goblin', 'orc', 'goblin'];
   }
 
   create() {
@@ -44,12 +52,8 @@ export class BattleScene extends Phaser.Scene {
     this.targetIds = [];
 
     this.battle = new Battle([
-      createUnit('knight', 'p1', 'player'),
-      createUnit('mage', 'p2', 'player'),
-      createUnit('healer', 'p3', 'player'),
-      createUnit('goblin', 'e1', 'enemy'),
-      createUnit('orc', 'e2', 'enemy'),
-      createUnit('goblin', 'e3', 'enemy'),
+      ...this.teamIds.map((id, i) => createUnit(id, `p${i + 1}`, 'player')),
+      ...this.enemyIds.map((id, i) => createUnit(id, `e${i + 1}`, 'enemy')),
     ]);
 
     this.info = this.add
@@ -387,9 +391,11 @@ export class BattleScene extends Phaser.Scene {
   private showResult(playerWon: boolean) {
     this.info.setText(playerWon ? 'ZAFER!' : 'YENİLGİ...');
     this.orderText.setText('');
-    this.add
-      .text(640, 676, 'Tekrar oynamak için tıkla', { fontSize: '24px', color: '#aaaaaa' })
-      .setOrigin(0.5);
-    this.input.once('pointerdown', () => this.scene.restart());
+    createButton(this, 500, 676, 'Tekrar Dene', () =>
+      this.scene.restart({ team: this.teamIds, enemies: this.enemyIds }),
+    );
+    createButton(this, 780, 676, 'Takım Seç', () =>
+      this.scene.start('Select', { team: this.teamIds }),
+    );
   }
 }
