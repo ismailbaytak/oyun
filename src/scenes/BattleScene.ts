@@ -5,6 +5,7 @@ import { STATUS_LABELS } from '../battle/status';
 import { createUnit, getItem, getMap, getMaps, rollDrops } from '../data';
 import { addItems, recordClear } from '../save';
 import { createButton } from '../ui/button';
+import { getLoadoutBonus } from '../equipment';
 
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
 
@@ -61,7 +62,7 @@ export class BattleScene extends Phaser.Scene {
     const map = getMap(this.mapId) ?? getMaps()[0];
 
     const playerUnits = this.teamIds.map((id, i) => {
-      const unit = createUnit(id, `p${i + 1}`, 'player');
+      const unit = createUnit(id, `p${i + 1}`, 'player', getLoadoutBonus(id));
       const carried = this.carryHp[unit.id];
       if (carried !== undefined) unit.hp = carried;
       return unit;

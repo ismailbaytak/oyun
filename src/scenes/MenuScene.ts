@@ -18,11 +18,12 @@ export class MenuScene extends Phaser.Scene {
     createButton(
       this,
       640,
-      430,
+      420,
       'Başla',
       () => this.scene.start('Select', { team: loadSave().lastTeam }),
       32,
     );
-    createButton(this, 640, 520, 'Envanter', () => this.scene.start('Inventory'), 26);
+    createButton(this, 640, 510, 'Karakterler', () => this.scene.start('Character'), 26);
+    createButton(this, 640, 590, 'Envanter', () => this.scene.start('Inventory'), 26);
   }
 }

@@ -1,0 +1,18 @@
+{
+  "maxLevel": 5,
+  "bonusPerLevel": 0.25,
+  "costs": {
+    "common": [
+      { "itemId": "iron-ore", "perLevel": 2 },
+      { "itemId": "goblin-fang", "perLevel": 1 }
+    ],
+    "rare": [
+      { "itemId": "iron-ore", "perLevel": 3 },
+      { "itemId": "orc-hide", "perLevel": 1 }
+    ],
+    "epic": [
+      { "itemId": "iron-ore", "perLevel": 4 },
+      { "itemId": "glow-crystal", "perLevel": 1 }
+    ]
+  }
+}

@@ -2,7 +2,7 @@ import skillsJson from './skills.json';
 import charactersJson from './characters.json';
 import itemsJson from './items.json';
 import mapsJson from './maps.json';
-import type { CharacterDef, ItemDef, MapDef, SkillDef, Team, Unit } from '../battle/types';
+import type { CharacterDef, ItemDef, MapDef, SkillDef, StatBonus, Team, Unit } from '../battle/types';
 
 const skills = skillsJson as unknown as SkillDef[];
 const characters = charactersJson as unknown as CharacterDef[];
@@ -52,20 +52,27 @@ export function rollDrops(map: MapDef, rng: () => number = Math.random): Record<
   return result;
 }
 
-export function createUnit(characterId: string, unitId: string, team: Team): Unit {
+export function createUnit(
+  characterId: string,
+  unitId: string,
+  team: Team,
+  bonus: StatBonus = {},
+): Unit {
   const c = getCharacter(characterId);
   if (!c) throw new Error(`Karakter bulunamadı: ${characterId}`);
+
+  const maxHp = c.maxHp + (bonus.maxHp ?? 0);
 
   return {
     id: unitId,
     name: c.name,
     team,
     color: toColorNumber(c.color),
-    maxHp: c.maxHp,
-    hp: c.maxHp,
-    atk: c.atk,
-    def: c.def,
-    spd: c.spd,
+    maxHp,
+    hp: maxHp,
+    atk: c.atk + (bonus.atk ?? 0),
+    def: c.def + (bonus.def ?? 0),
+    spd: c.spd + (bonus.spd ?? 0),
     crit: c.crit ?? 0.1,
     skills: c.skills.map((skillId) => {
       const s = getSkill(skillId);
