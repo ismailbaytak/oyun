@@ -1,0 +1,12 @@
+[
+  { "id": "rusty-sword", "name": "Paslı Kılıç", "type": "equipment", "slot": "weapon", "rarity": "common", "bonus": { "atk": 3 }, "description": "Eski ama iş görür bir kılıç" },
+  { "id": "iron-sword", "name": "Demir Kılıç", "type": "equipment", "slot": "weapon", "rarity": "rare", "bonus": { "atk": 6 }, "description": "Dengeli ve keskin" },
+  { "id": "leather-armor", "name": "Deri Zırh", "type": "equipment", "slot": "armor", "rarity": "common", "bonus": { "def": 2, "maxHp": 10 }, "description": "Hafif koruma" },
+  { "id": "iron-armor", "name": "Demir Zırh", "type": "equipment", "slot": "armor", "rarity": "rare", "bonus": { "def": 4, "maxHp": 20 }, "description": "Ağır ama sağlam" },
+  { "id": "wind-charm", "name": "Rüzgâr Tılsımı", "type": "equipment", "slot": "accessory", "rarity": "common", "bonus": { "spd": 2 }, "description": "Adımları hafifletir" },
+  { "id": "ruby-ring", "name": "Yakut Yüzük", "type": "equipment", "slot": "accessory", "rarity": "epic", "bonus": { "maxHp": 30, "atk": 2 }, "description": "İçinde sıcak bir ışık taşır" },
+  { "id": "iron-ore", "name": "Demir Cevheri", "type": "material", "rarity": "common", "description": "Ekipman geliştirmede kullanılır" },
+  { "id": "goblin-fang", "name": "Goblin Dişi", "type": "material", "rarity": "common", "description": "Ekipman geliştirmede kullanılır" },
+  { "id": "orc-hide", "name": "Ork Postu", "type": "material", "rarity": "rare", "description": "Ekipman geliştirmede kullanılır" },
+  { "id": "glow-crystal", "name": "Parlayan Kristal", "type": "material", "rarity": "epic", "description": "Güçlü geliştirmeler için nadir malzeme" }
+]

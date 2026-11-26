@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { getCharacter, getPlayableCharacters, getSkill, toColorNumber } from '../data';
 import { createButton } from '../ui/button';
+import { setLastTeam } from '../save';
 import type { CharacterDef } from '../battle/types';
 
 const TEAM_SIZE = 3;
@@ -10,169 +11,170 @@ const CARD_H = 110;
 const GAP = 12;
 
 export class SelectScene extends Phaser.Scene {
-  private team: string[] = [];
-  private cards = new Map<string, Phaser.GameObjects.Rectangle>();
-  private slotBoxes: Phaser.GameObjects.Rectangle[] = [];
-  private slotTexts: Phaser.GameObjects.Text[] = [];
-  private title!: Phaser.GameObjects.Text;
-  private detail!: Phaser.GameObjects.Text;
-  private startBtn!: Phaser.GameObjects.Text;
+    private team: string[] = [];
+    private cards = new Map<string, Phaser.GameObjects.Rectangle>();
+    private slotBoxes: Phaser.GameObjects.Rectangle[] = [];
+    private slotTexts: Phaser.GameObjects.Text[] = [];
+    private title!: Phaser.GameObjects.Text;
+    private detail!: Phaser.GameObjects.Text;
+    private startBtn!: Phaser.GameObjects.Text;
 
-  constructor() {
-    super('Select');
-  }
+    constructor() {
+        super('Select');
+    }
 
-  init(data?: { team?: string[] }) {
-    // Önceki takım varsa ön seçili gelir (artık seçilemeyen karakterler elenir)
-    this.team = (data?.team ?? []).filter((id) => getCharacter(id)?.playable);
-  }
+    init(data?: { team?: string[] }) {
+        // Önceki takım varsa ön seçili gelir (artık seçilemeyen karakterler elenir)
+        this.team = (data?.team ?? []).filter((id) => getCharacter(id)?.playable);
+    }
 
-  create() {
-    this.cards.clear();
-    this.slotBoxes = [];
-    this.slotTexts = [];
+    create() {
+        this.cards.clear();
+        this.slotBoxes = [];
+        this.slotTexts = [];
 
-    this.title = this.add
-      .text(640, 40, '', { fontSize: '30px', color: '#ffffff' })
-      .setOrigin(0.5);
+        this.title = this.add
+            .text(640, 40, '', { fontSize: '30px', color: '#ffffff' })
+            .setOrigin(0.5);
 
-    this.buildGrid();
-    this.buildSlots();
+        this.buildGrid();
+        this.buildSlots();
 
-    this.detail = this.add.text(520, 484, '', {
-      fontSize: '16px',
-      color: '#cccccc',
-      lineSpacing: 6,
-      wordWrap: { width: 720 },
-    });
-    this.showDetail(undefined);
+        this.detail = this.add.text(520, 484, '', {
+            fontSize: '16px',
+            color: '#cccccc',
+            lineSpacing: 6,
+            wordWrap: { width: 720 },
+        });
+        this.showDetail(undefined);
 
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
-    this.startBtn = createButton(this, 1090, 676, 'Savaşa Başla', () => this.start(), 24);
+        createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
+        this.startBtn = createButton(this, 1090, 676, 'Haritaya Geç', () => this.start(), 24);
 
-    this.refresh();
-  }
-
-  private buildGrid() {
-    const roster = getPlayableCharacters();
-    const startX = (1280 - (COLS * CARD_W + (COLS - 1) * GAP)) / 2 + CARD_W / 2;
-
-    roster.forEach((def, i) => {
-      const x = startX + (i % COLS) * (CARD_W + GAP);
-      const y = 130 + Math.floor(i / COLS) * (CARD_H + GAP);
-
-      const bg = this.add.rectangle(x, y, CARD_W, CARD_H, 0x2a2e45);
-      bg.setInteractive({ useHandCursor: true });
-      bg.on('pointerover', () => this.showDetail(def));
-      bg.on('pointerdown', () => {
-        this.showDetail(def);
-        this.toggle(def.id);
-      });
-
-      this.add.rectangle(x - CARD_W / 2 + 30, y - 18, 36, 36, toColorNumber(def.color));
-      this.add.text(x - CARD_W / 2 + 58, y - 30, def.name, {
-        fontSize: '18px',
-        color: '#ffffff',
-      });
-      this.add.text(
-        x - CARD_W / 2 + 12,
-        y + 8,
-        `HP ${def.maxHp}  ATK ${def.atk}\nDEF ${def.def}  SPD ${def.spd}`,
-        { fontSize: '14px', color: '#bbbbbb', lineSpacing: 4 },
-      );
-
-      this.cards.set(def.id, bg);
-    });
-  }
-
-  private buildSlots() {
-    this.add
-      .text(230, 484, 'Takımın (savaşta yukarıdan aşağıya dizilir)', {
-        fontSize: '14px',
-        color: '#aaaaaa',
-      })
-      .setOrigin(0.5);
-
-    for (let i = 0; i < TEAM_SIZE; i++) {
-      const x = 110 + i * 120;
-      const box = this.add.rectangle(x, 565, 96, 96, 0x1c1f30).setStrokeStyle(2, 0x3a3f5c);
-      box.setInteractive({ useHandCursor: true });
-      // Dolu kutuya tıklamak karakteri takımdan çıkarır
-      box.on('pointerdown', () => {
-        if (this.team[i] === undefined) return;
-        this.team.splice(i, 1);
         this.refresh();
-      });
-
-      const text = this.add
-        .text(x, 565, '', {
-          fontSize: '16px',
-          color: '#ffffff',
-          stroke: '#000000',
-          strokeThickness: 3,
-          align: 'center',
-          wordWrap: { width: 88 },
-        })
-        .setOrigin(0.5);
-
-      this.slotBoxes.push(box);
-      this.slotTexts.push(text);
-    }
-  }
-
-  private toggle(id: string) {
-    const i = this.team.indexOf(id);
-    if (i >= 0) this.team.splice(i, 1);
-    else if (this.team.length < TEAM_SIZE) this.team.push(id);
-    this.refresh();
-  }
-
-  private refresh() {
-    const full = this.team.length >= TEAM_SIZE;
-    this.title.setText(`Takımını Seç (${this.team.length}/${TEAM_SIZE})`);
-
-    this.cards.forEach((bg, id) => {
-      const selected = this.team.includes(id);
-      bg.setStrokeStyle(selected ? 4 : 2, selected ? 0xffd166 : 0x3a3f5c);
-      bg.setFillStyle(!selected && full ? 0x1c1f30 : 0x2a2e45);
-    });
-
-    for (let i = 0; i < TEAM_SIZE; i++) {
-      const def = this.team[i] ? getCharacter(this.team[i]) : undefined;
-      this.slotBoxes[i].setFillStyle(def ? toColorNumber(def.color) : 0x1c1f30);
-      this.slotTexts[i].setText(def ? def.name : `${i + 1}`);
     }
 
-    this.startBtn.setAlpha(full ? 1 : 0.4);
-  }
+    private buildGrid() {
+        const roster = getPlayableCharacters();
+        const startX = (1280 - (COLS * CARD_W + (COLS - 1) * GAP)) / 2 + CARD_W / 2;
 
-  private showDetail(def: CharacterDef | undefined) {
-    if (!def) {
-      this.detail.setText([
-        'Bir karakterin üzerine gel ya da tıkla: yetenekleri burada görünür.',
-        'Karta tıklayarak takıma ekle, takım kutusuna tıklayarak çıkar.',
-      ]);
-      return;
+        roster.forEach((def, i) => {
+            const x = startX + (i % COLS) * (CARD_W + GAP);
+            const y = 130 + Math.floor(i / COLS) * (CARD_H + GAP);
+
+            const bg = this.add.rectangle(x, y, CARD_W, CARD_H, 0x2a2e45);
+            bg.setInteractive({ useHandCursor: true });
+            bg.on('pointerover', () => this.showDetail(def));
+            bg.on('pointerdown', () => {
+                this.showDetail(def);
+                this.toggle(def.id);
+            });
+
+            this.add.rectangle(x - CARD_W / 2 + 30, y - 18, 36, 36, toColorNumber(def.color));
+            this.add.text(x - CARD_W / 2 + 58, y - 30, def.name, {
+                fontSize: '18px',
+                color: '#ffffff',
+            });
+            this.add.text(
+                x - CARD_W / 2 + 12,
+                y + 8,
+                `HP ${def.maxHp}  ATK ${def.atk}\nDEF ${def.def}  SPD ${def.spd}`,
+                { fontSize: '14px', color: '#bbbbbb', lineSpacing: 4 },
+            );
+
+            this.cards.set(def.id, bg);
+        });
     }
 
-    const crit = Math.round((def.crit ?? 0.1) * 100);
-    const lines = [
-      `${def.name}   HP ${def.maxHp} | ATK ${def.atk} | DEF ${def.def} | SPD ${def.spd} | Kritik %${crit}`,
-    ];
-    def.skills.forEach((id) => {
-      const s = getSkill(id);
-      if (!s) return;
-      const cd = s.cooldown > 0 ? ` (Bekleme ${s.cooldown})` : '';
-      lines.push(`• ${s.name}: ${s.description}${cd}`);
-    });
-    this.detail.setText(lines);
-  }
+    private buildSlots() {
+        this.add
+            .text(230, 484, 'Takımın (savaşta yukarıdan aşağıya dizilir)', {
+                fontSize: '14px',
+                color: '#aaaaaa',
+            })
+            .setOrigin(0.5);
 
-  private start() {
-    if (this.team.length < TEAM_SIZE) {
-      this.title.setText(`Savaşa başlamak için ${TEAM_SIZE} karakter seç`);
-      return;
+        for (let i = 0; i < TEAM_SIZE; i++) {
+            const x = 110 + i * 120;
+            const box = this.add.rectangle(x, 565, 96, 96, 0x1c1f30).setStrokeStyle(2, 0x3a3f5c);
+            box.setInteractive({ useHandCursor: true });
+            // Dolu kutuya tıklamak karakteri takımdan çıkarır
+            box.on('pointerdown', () => {
+                if (this.team[i] === undefined) return;
+                this.team.splice(i, 1);
+                this.refresh();
+            });
+
+            const text = this.add
+                .text(x, 565, '', {
+                    fontSize: '16px',
+                    color: '#ffffff',
+                    stroke: '#000000',
+                    strokeThickness: 3,
+                    align: 'center',
+                    wordWrap: { width: 88 },
+                })
+                .setOrigin(0.5);
+
+            this.slotBoxes.push(box);
+            this.slotTexts.push(text);
+        }
     }
-    this.scene.start('Battle', { team: this.team });
-  }
+
+    private toggle(id: string) {
+        const i = this.team.indexOf(id);
+        if (i >= 0) this.team.splice(i, 1);
+        else if (this.team.length < TEAM_SIZE) this.team.push(id);
+        this.refresh();
+    }
+
+    private refresh() {
+        const full = this.team.length >= TEAM_SIZE;
+        this.title.setText(`Takımını Seç (${this.team.length}/${TEAM_SIZE})`);
+
+        this.cards.forEach((bg, id) => {
+            const selected = this.team.includes(id);
+            bg.setStrokeStyle(selected ? 4 : 2, selected ? 0xffd166 : 0x3a3f5c);
+            bg.setFillStyle(!selected && full ? 0x1c1f30 : 0x2a2e45);
+        });
+
+        for (let i = 0; i < TEAM_SIZE; i++) {
+            const def = this.team[i] ? getCharacter(this.team[i]) : undefined;
+            this.slotBoxes[i].setFillStyle(def ? toColorNumber(def.color) : 0x1c1f30);
+            this.slotTexts[i].setText(def ? def.name : `${i + 1}`);
+        }
+
+        this.startBtn.setAlpha(full ? 1 : 0.4);
+    }
+
+    private showDetail(def: CharacterDef | undefined) {
+        if (!def) {
+            this.detail.setText([
+                'Bir karakterin üzerine gel ya da tıkla: yetenekleri burada görünür.',
+                'Karta tıklayarak takıma ekle, takım kutusuna tıklayarak çıkar.',
+            ]);
+            return;
+        }
+
+        const crit = Math.round((def.crit ?? 0.1) * 100);
+        const lines = [
+            `${def.name}   HP ${def.maxHp} | ATK ${def.atk} | DEF ${def.def} | SPD ${def.spd} | Kritik %${crit}`,
+        ];
+        def.skills.forEach((id) => {
+            const s = getSkill(id);
+            if (!s) return;
+            const cd = s.cooldown > 0 ? ` (Bekleme ${s.cooldown})` : '';
+            lines.push(`• ${s.name}: ${s.description}${cd}`);
+        });
+        this.detail.setText(lines);
+    }
+
+    private start() {
+        if (this.team.length < TEAM_SIZE) {
+            this.title.setText(`Devam etmek için ${TEAM_SIZE} karakter seç`);
+            return;
+        }
+        setLastTeam(this.team);
+        this.scene.start('MapSelect', { team: this.team });
+    }
 }

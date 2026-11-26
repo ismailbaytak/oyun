@@ -2,8 +2,10 @@ import Phaser from 'phaser';
 import { Battle } from '../battle/Battle';
 import { chooseAiAction } from '../battle/ai';
 import { STATUS_LABELS } from '../battle/status';
-import { createUnit } from '../data';
+import { createUnit, getItem, getMap, getMaps, rollDrops } from '../data';
+import { addItems, recordClear } from '../save';
 import { createButton } from '../ui/button';
+
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
 
 
@@ -20,6 +22,7 @@ interface UnitView {
 const BOX = 96;
 const PLAYER_X = 300;
 const ENEMY_X = 980;
+const WAVE_HEAL = 0.25;
 
 export class BattleScene extends Phaser.Scene {
   private battle!: Battle;
@@ -33,14 +36,18 @@ export class BattleScene extends Phaser.Scene {
   private currentActorId: string | null = null;
   private targetIds: string[] = [];
   private teamIds: string[] = [];
-  private enemyIds: string[] = [];
+  private mapId = '';
+  private waveIndex = 0;
+  private carryHp: Record<string, number> = {};
 
   constructor() {
     super('Battle');
   }
-  init(data?: { team?: string[]; enemies?: string[] }) {
+  init(data?: { team?: string[]; mapId?: string; wave?: number; hp?: Record<string, number> }) {
     this.teamIds = data?.team ?? ['knight', 'mage', 'healer'];
-    this.enemyIds = data?.enemies ?? ['goblin', 'orc', 'goblin'];
+    this.mapId = data?.mapId ?? getMaps()[0].id;
+    this.waveIndex = data?.wave ?? 0;
+    this.carryHp = data?.hp ?? {};
   }
 
   create() {
@@ -51,11 +58,23 @@ export class BattleScene extends Phaser.Scene {
     this.currentActorId = null;
     this.targetIds = [];
 
-    this.battle = new Battle([
-      ...this.teamIds.map((id, i) => createUnit(id, `p${i + 1}`, 'player')),
-      ...this.enemyIds.map((id, i) => createUnit(id, `e${i + 1}`, 'enemy')),
-    ]);
+    const map = getMap(this.mapId) ?? getMaps()[0];
 
+    const playerUnits = this.teamIds.map((id, i) => {
+      const unit = createUnit(id, `p${i + 1}`, 'player');
+      const carried = this.carryHp[unit.id];
+      if (carried !== undefined) unit.hp = carried;
+      return unit;
+    });
+    const enemyUnits = map.waves[this.waveIndex].map((id, i) =>
+      createUnit(id, `e${i + 1}`, 'enemy'),
+    );
+    this.battle = new Battle([...playerUnits, ...enemyUnits]);
+
+    this.add.text(20, 14, `${map.name} - Dalga ${this.waveIndex + 1}/${map.waves.length}`, {
+      fontSize: '16px',
+      color: '#aaaaaa',
+    });
     this.info = this.add
       .text(640, 40, '', { fontSize: '28px', color: '#ffffff' })
       .setOrigin(0.5);
@@ -104,6 +123,11 @@ export class BattleScene extends Phaser.Scene {
           .setOrigin(0.5);
 
         this.views.set(unit.id, { unit, x, y, box, hpBar, hpText, statusText });
+        if (unit.hp <= 0) {
+          box.setAlpha(0.15);
+          box.disableInteractive();
+        }
+        this.refreshView(this.views.get(unit.id)!);
       });
     });
   }
@@ -389,13 +413,58 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private showResult(playerWon: boolean) {
-    this.info.setText(playerWon ? 'ZAFER!' : 'YENİLGİ...');
     this.orderText.setText('');
-    createButton(this, 500, 676, 'Tekrar Dene', () =>
-      this.scene.restart({ team: this.teamIds, enemies: this.enemyIds }),
-    );
-    createButton(this, 780, 676, 'Takım Seç', () =>
-      this.scene.start('Select', { team: this.teamIds }),
-    );
+    const map = getMap(this.mapId) ?? getMaps()[0];
+
+    const addButtons = () => {
+      createButton(this, 400, 676, 'Tekrar Farm', () =>
+        this.scene.restart({ team: this.teamIds, mapId: map.id }),
+      );
+      createButton(this, 640, 676, 'Harita Seç', () =>
+        this.scene.start('MapSelect', { team: this.teamIds }),
+      );
+      createButton(this, 880, 676, 'Takım Seç', () =>
+        this.scene.start('Select', { team: this.teamIds }),
+      );
+    };
+
+    if (!playerWon) {
+      this.info.setText('YENİLGİ...');
+      addButtons();
+      return;
+    }
+
+    // Harita bitmediyse sonraki dalgaya geç
+    if (this.waveIndex < map.waves.length - 1) {
+      this.info.setText(`Dalga ${this.waveIndex + 1} temizlendi!`);
+      const hp: Record<string, number> = {};
+      this.battle.units
+        .filter((u) => u.team === 'player')
+        .forEach((u) => {
+          hp[u.id] = u.hp > 0 ? Math.min(u.maxHp, u.hp + Math.round(u.maxHp * WAVE_HEAL)) : 0;
+        });
+      this.time.delayedCall(1200, () =>
+        this.scene.restart({ team: this.teamIds, mapId: map.id, wave: this.waveIndex + 1, hp }),
+      );
+      return;
+    }
+
+    // Harita tamamlandı: ödülleri ver ve kaydet
+    const drops = rollDrops(map);
+    addItems(drops);
+    recordClear(map.id);
+    this.info.setText('HARİTA TAMAMLANDI!');
+
+    const lines = Object.entries(drops).map(([id, n]) => `${getItem(id)?.name ?? id} x${n}`);
+    this.add
+      .text(640, 340, lines.length > 0 ? ['Kazanılan ödüller:', ...lines] : ['Bu seferlik eşya düşmedi.'], {
+        fontSize: '24px',
+        color: '#ffd166',
+        align: 'center',
+        lineSpacing: 8,
+      })
+      .setOrigin(0.5);
+
+    addButtons();
   }
 }

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "goblin-forest",
+    "name": "Goblin Ormanı",
+    "description": "Başlangıç haritası: goblinler ve kurtlar",
+    "waves": [
+      ["goblin", "goblin"],
+      ["goblin", "wolf", "goblin"],
+      ["orc", "goblin", "wolf"]
+    ],
+    "drops": [
+      { "itemId": "goblin-fang", "chance": 0.9, "min": 1, "max": 3 },
+      { "itemId": "iron-ore", "chance": 0.5, "min": 1, "max": 2 },
+      { "itemId": "rusty-sword", "chance": 0.2 },
+      { "itemId": "leather-armor", "chance": 0.2 },
+      { "itemId": "wind-charm", "chance": 0.1 }
+    ]
+  },
+  {
+    "id": "stone-caves",
+    "name": "Taş Mağara",
+    "description": "İskeletler ve taş golemler",
+    "waves": [
+      ["skeleton", "skeleton"],
+      ["orc", "skeleton"],
+      ["golem", "skeleton", "skeleton"]
+    ],
+    "drops": [
+      { "itemId": "iron-ore", "chance": 0.9, "min": 1, "max": 3 },
+      { "itemId": "iron-sword", "chance": 0.12 },
+      { "itemId": "iron-armor", "chance": 0.12 },
+      { "itemId": "glow-crystal", "chance": 0.15 }
+    ]
+  },
+  {
+    "id": "orc-fortress",
+    "name": "Ork Kalesi",
+    "description": "Zorlu ork birlikleri",
+    "waves": [
+      ["orc", "orc"],
+      ["golem", "orc"],
+      ["golem", "orc", "golem"]
+    ],
+    "drops": [
+      { "itemId": "orc-hide", "chance": 0.8, "min": 1, "max": 2 },
+      { "itemId": "glow-crystal", "chance": 0.3, "min": 1, "max": 2 },
+      { "itemId": "ruby-ring", "chance": 0.08 },
+      { "itemId": "iron-sword", "chance": 0.1 },
+      { "itemId": "iron-armor", "chance": 0.1 }
+    ]
+  }
+]

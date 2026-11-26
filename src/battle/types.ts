@@ -85,3 +85,31 @@ export interface TurnStart {
   died: boolean; // zehirden öldü mü
   stunned: boolean; // sersemlemiş, sırasını kaybediyor
 }
+export type ItemType = 'equipment' | 'material';
+export type EquipSlot = 'weapon' | 'armor' | 'accessory';
+export type Rarity = 'common' | 'rare' | 'epic';
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  type: ItemType;
+  rarity?: Rarity;
+  description: string;
+  slot?: EquipSlot; // sadece ekipmanlarda
+  bonus?: { maxHp?: number; atk?: number; def?: number; spd?: number };
+}
+
+export interface DropDef {
+  itemId: string;
+  chance: number; // 0-1 arası
+  min?: number; // varsayılan 1
+  max?: number; // varsayılan min
+}
+
+export interface MapDef {
+  id: string;
+  name: string;
+  description: string;
+  waves: string[][]; // her dalga: düşman karakter id'leri (en fazla 3)
+  drops: DropDef[];
+}

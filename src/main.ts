@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { MenuScene } from './scenes/MenuScene';
 import { SelectScene } from './scenes/SelectScene';
+import { MapSelectScene } from './scenes/MapSelectScene';
 import { BattleScene } from './scenes/BattleScene';
+import { InventoryScene } from './scenes/InventoryScene';
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -13,5 +15,5 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [MenuScene, SelectScene, BattleScene],
+  scene: [MenuScene, SelectScene, MapSelectScene, BattleScene, InventoryScene],
 });
