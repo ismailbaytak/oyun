@@ -2,6 +2,8 @@ import { getItem } from './data';
 import type { EquipSlot } from './battle/types';
 
 const KEY = 'oyun-save-v1';
+const EXPORT_FORMAT = 'oyun-save';
+const SLOT_KEYS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 let uidSeq = 0;
 
 export interface EquipInstance {
@@ -12,12 +14,18 @@ export interface EquipInstance {
 
 export type Loadout = Partial<Record<EquipSlot, string>>;
 
+export interface Settings {
+  sfx: boolean;
+  music: boolean;
+}
+
 export interface SaveData {
   inventory: Record<string, number>; // sadece malzemeler
   equipment: EquipInstance[]; // sahip olunan ekipman parçaları
   loadouts: Record<string, Loadout>; // karakter id -> yuva -> ekipman uid
   lastTeam: string[];
   clears: Record<string, number>;
+  settings: Settings;
 }
 
 const empty = (): SaveData => ({
@@ -26,6 +34,7 @@ const empty = (): SaveData => ({
   loadouts: {},
   lastTeam: [],
   clears: {},
+  settings: { sfx: true, music: true },
 });
 
 function newUid(itemId: string): string {
@@ -93,6 +102,105 @@ export function setLastTeam(team: string[]) {
   writeSave(save);
 }
 
+export function updateSettings(patch: Partial<Settings>) {
+  const save = loadSave();
+  save.settings = { ...save.settings, ...patch };
+  writeSave(save);
+}
+
 export function resetSave() {
   writeSave(empty());
+}
+
+// ---------- Yedekleme ----------
+
+export function exportSaveText(): string {
+  return JSON.stringify(
+    {
+      format: EXPORT_FORMAT,
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: loadSave(),
+    },
+    null,
+    2,
+  );
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function isCount(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0;
+}
+
+// Dışarıdan gelen dosyayı doğrular ve temiz bir kayda çevirir; geçersizse null döner
+export function parseSave(text: string): SaveData | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isRecord(raw)) return null;
+
+  const payload = raw.format === EXPORT_FORMAT ? raw.data : raw;
+  if (!isRecord(payload)) return null;
+
+  const save = empty();
+
+  const inventory = payload.inventory;
+  if (isRecord(inventory)) {
+    for (const [id, n] of Object.entries(inventory)) {
+      if (isCount(n) && getItem(id)) save.inventory[id] = Math.floor(n);
+    }
+  }
+
+  const equipment = payload.equipment;
+  if (Array.isArray(equipment)) {
+    const seen = new Set<string>();
+    for (const e of equipment) {
+      if (!isRecord(e)) continue;
+      const { uid, itemId, level } = e;
+      if (typeof uid !== 'string' || typeof itemId !== 'string') continue;
+      if (seen.has(uid) || !getItem(itemId)) continue;
+      if (typeof level !== 'number' || !Number.isInteger(level) || level < 0 || level > 99) continue;
+      seen.add(uid);
+      save.equipment.push({ uid, itemId, level });
+    }
+  }
+
+  const loadouts = payload.loadouts;
+  if (isRecord(loadouts)) {
+    for (const [characterId, slots] of Object.entries(loadouts)) {
+      if (!isRecord(slots)) continue;
+      const clean: Loadout = {};
+      for (const slot of SLOT_KEYS) {
+        const uid = slots[slot];
+        if (typeof uid === 'string' && save.equipment.some((e) => e.uid === uid)) clean[slot] = uid;
+      }
+      save.loadouts[characterId] = clean;
+    }
+  }
+
+  const lastTeam = payload.lastTeam;
+  if (Array.isArray(lastTeam)) {
+    save.lastTeam = lastTeam.filter((x): x is string => typeof x === 'string');
+  }
+
+  const clears = payload.clears;
+  if (isRecord(clears)) {
+    for (const [id, n] of Object.entries(clears)) {
+      if (isCount(n)) save.clears[id] = Math.floor(n);
+    }
+  }
+
+  const settings = payload.settings;
+  if (isRecord(settings)) {
+    if (typeof settings.sfx === 'boolean') save.settings.sfx = settings.sfx;
+    if (typeof settings.music === 'boolean') save.settings.music = settings.music;
+  }
+
+  return save;
 }

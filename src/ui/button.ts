@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio';
 
 export function createButton(
   scene: Phaser.Scene,
@@ -20,6 +21,9 @@ export function createButton(
   btn.setInteractive({ useHandCursor: true });
   btn.on('pointerover', () => btn.setBackgroundColor('#4d5380'));
   btn.on('pointerout', () => btn.setBackgroundColor('#3a3f5c'));
-  btn.on('pointerdown', onClick);
+  btn.on('pointerdown', () => {
+    sfx('click');
+    onClick();
+  });
   return btn;
 }

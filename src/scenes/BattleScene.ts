@@ -6,6 +6,7 @@ import { createUnit, getItem, getMap, getMaps, rollDrops } from '../data';
 import { addItems, recordClear } from '../save';
 import { createButton } from '../ui/button';
 import { getLoadoutBonus } from '../equipment';
+import { sfx, statusSfx } from '../audio';
 
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
 
@@ -160,7 +161,9 @@ export class BattleScene extends Phaser.Scene {
     if (turn.poison > 0) {
       this.refreshView(view);
       this.floatText(view, `-${turn.poison}`, '#a7c957');
+
       this.info.setText(`${actor.name} zehirden ${turn.poison} hasar aldı`);
+      sfx('poison');
       this.time.delayedCall(900, () => this.afterTick(turn, actor, view));
     } else {
       this.afterTick(turn, actor, view);
@@ -173,12 +176,14 @@ export class BattleScene extends Phaser.Scene {
       view.box.setAlpha(0.15);
       this.refreshView(view);
       this.info.setText(`${actor.name} zehirden öldü`);
+      sfx('death');
       this.time.delayedCall(800, () => this.startTurn());
       return;
     }
 
     if (turn.stunned) {
       this.info.setText(`${actor.name} sersemlemiş, sırasını kaybetti`);
+      sfx('stun');
       this.floatText(view, 'Sersem!', '#ffffff');
       this.time.delayedCall(900, () => {
         this.refreshView(view);
@@ -254,6 +259,7 @@ export class BattleScene extends Phaser.Scene {
 
   private onSkillClicked(actor: Unit, skill: SkillDef) {
     if (this.busy) return;
+    sfx('click');
 
     if (!this.battle.needsTarget(skill)) {
       this.execute(skill.id);
@@ -327,11 +333,13 @@ export class BattleScene extends Phaser.Scene {
       const tv = this.views.get(hit.targetId)!;
 
       if (hit.missed) {
+        sfx('miss');
         this.floatText(tv, 'IŞKA', '#cccccc');
         return;
       }
 
       if (hit.kind === 'damage') {
+        sfx(hit.crit ? 'crit' : 'hit');
         this.floatText(
           tv,
           `${hit.crit ? 'KRİTİK ' : ''}-${hit.amount}`,
@@ -347,10 +355,14 @@ export class BattleScene extends Phaser.Scene {
           onComplete: () => tv.box.setAlpha(hit.targetDied ? 0.15 : 1),
         });
       } else if (hit.kind === 'heal') {
+        sfx('heal');
         this.floatText(tv, `+${hit.amount}`, '#57cc99');
       } else if (hit.applied.length === 0) {
         this.floatText(tv, 'Etkisiz', '#cccccc', 22);
       }
+
+      if (hit.kind !== 'damage' && hit.applied.length > 0) sfx(statusSfx(hit.applied[0]));
+      if (hit.targetDied) sfx('death');
 
       hit.applied.forEach((type, i) => {
         this.floatText(tv, STATUS_LABELS[type], '#9bf6ff', 20, 26 * (i + 1) - 10);
@@ -431,6 +443,7 @@ export class BattleScene extends Phaser.Scene {
 
     if (!playerWon) {
       this.info.setText('YENİLGİ...');
+      sfx('defeat');
       addButtons();
       return;
     }
@@ -438,6 +451,7 @@ export class BattleScene extends Phaser.Scene {
     // Harita bitmediyse sonraki dalgaya geç
     if (this.waveIndex < map.waves.length - 1) {
       this.info.setText(`Dalga ${this.waveIndex + 1} temizlendi!`);
+      sfx('buff');
       const hp: Record<string, number> = {};
       this.battle.units
         .filter((u) => u.team === 'player')
@@ -455,6 +469,7 @@ export class BattleScene extends Phaser.Scene {
     addItems(drops);
     recordClear(map.id);
     this.info.setText('HARİTA TAMAMLANDI!');
+    sfx('victory');
 
     const lines = Object.entries(drops).map(([id, n]) => `${getItem(id)?.name ?? id} x${n}`);
     this.add

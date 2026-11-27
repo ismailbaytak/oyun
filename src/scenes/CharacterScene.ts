@@ -24,6 +24,7 @@ import {
 } from '../equipment';
 import { loadSave } from '../save';
 import { createButton } from '../ui/button';
+import { sfx } from '../audio';
 import type { SaveData } from '../save';
 import type { EquipSlot } from '../battle/types';
 
@@ -56,6 +57,7 @@ export class CharacterScene extends Phaser.Scene {
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
 
     this.render();
+    sfx('equip');
   }
 
   private track<T extends Phaser.GameObjects.GameObject>(obj: T): T {
@@ -335,7 +337,9 @@ export class CharacterScene extends Phaser.Scene {
         572,
         cost ? 'Geliştir' : 'Maks. seviye',
         () => {
-          this.message = upgrade(inst.uid).message;
+          const result = upgrade(inst.uid);
+          sfx(result.ok ? 'upgrade' : 'error');
+          this.message = result.message;
           this.render();
         },
         20,

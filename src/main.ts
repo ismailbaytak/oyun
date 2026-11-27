@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
+import { playMusic } from './audio';
 import { MenuScene } from './scenes/MenuScene';
 import { SelectScene } from './scenes/SelectScene';
 import { MapSelectScene } from './scenes/MapSelectScene';
 import { BattleScene } from './scenes/BattleScene';
 import { InventoryScene } from './scenes/InventoryScene';
 import { CharacterScene } from './scenes/CharacterScene';
+import { SettingsScene } from './scenes/SettingsScene';
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   width: 1280,
   height: 720,
@@ -16,5 +18,22 @@ new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [MenuScene, SelectScene, MapSelectScene, BattleScene, InventoryScene, CharacterScene],
+  scene: [
+    MenuScene,
+    SelectScene,
+    MapSelectScene,
+    BattleScene,
+    InventoryScene,
+    CharacterScene,
+    SettingsScene,
+  ],
+});
+
+// Müzik: savaş sahnesinde savaş müziği, diğer tüm sahnelerde menü müziği
+game.events.once(Phaser.Core.Events.READY, () => {
+  game.scene.getScenes(false).forEach((scene) => {
+    scene.events.on(Phaser.Scenes.Events.CREATE, () => {
+      playMusic(scene.scene.key === 'Battle' ? 'battle' : 'menu');
+    });
+  });
 });

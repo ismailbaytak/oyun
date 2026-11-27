@@ -96,7 +96,7 @@ export interface ItemDef {
   rarity?: Rarity;
   description: string;
   slot?: EquipSlot; // sadece ekipmanlarda
-  bonus?: { maxHp?: number; atk?: number; def?: number; spd?: number };
+  bonus?: StatBonus;
 }
 
 export interface DropDef {
