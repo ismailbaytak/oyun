@@ -25,6 +25,7 @@ import {
 import { loadSave } from '../save';
 import { createButton } from '../ui/button';
 import { sfx } from '../audio';
+import { addPortrait } from '../gfx/portrait';
 import type { SaveData } from '../save';
 import type { EquipSlot } from '../battle/types';
 
@@ -107,7 +108,8 @@ export class CharacterScene extends Phaser.Scene {
         this.render();
       });
 
-      this.track(this.add.rectangle(x - 78, y, 20, 20, toColorNumber(def.color)));
+ 
+      this.track(addPortrait(this, def, x - 76, y, 32));
       this.track(
         this.add
           .text(x - 60, y, def.name, { fontSize: '18px', color: '#ffffff' })

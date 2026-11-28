@@ -35,6 +35,8 @@ export interface CharacterDef {
   crit?: number; // kritik şansı, varsayılan 0.1
   playable?: boolean; // oyuncu takımı seçiminde görünür mü
   skills: string[];
+  sprite?: SpriteDef;
+  look?: Look;
 }
 
 export interface ActiveStatus {
@@ -45,6 +47,7 @@ export interface ActiveStatus {
 
 export interface Unit {
   id: string;
+  characterId: string;
   name: string;
   team: Team;
   color: number;
@@ -114,3 +117,21 @@ export interface MapDef {
   drops: DropDef[];
 }
 export type StatBonus = Partial<Record<'maxHp' | 'atk' | 'def' | 'spd', number>>;
+
+export interface SpriteDef {
+  file: string; // public/assets/characters/ içindeki dosya adı
+  frameWidth?: number; // verilirse spritesheet olarak yüklenir
+  frameHeight?: number;
+  idleFrames?: [number, number]; // bekleme animasyonu: [ilk kare, son kare]
+  frameRate?: number; // varsayılan 6
+  scale?: number; // otomatik boyuta ek çarpan, varsayılan 1
+  facing?: 'left' | 'right'; // görselin baktığı yön, varsayılan 'right'
+  pixelArt?: boolean; // keskin ölçekleme; varsayılan: yükseklik ≤ 128 ise true
+}
+
+// Görsel yokken çizilen yer tutucu figürün görünümü
+export interface Look {
+  head?: 'helm' | 'hat' | 'hood' | 'horns' | 'ears' | 'none';
+  hold?: 'sword' | 'dagger' | 'staff' | 'bow' | 'shield' | 'club' | 'none';
+  skin?: string; // '#rrggbb'
+}

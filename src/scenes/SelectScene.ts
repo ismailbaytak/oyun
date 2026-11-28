@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { getCharacter, getPlayableCharacters, getSkill, toColorNumber } from '../data';
 import { createButton } from '../ui/button';
 import { setLastTeam } from '../save';
+import { addPortrait } from '../gfx/portrait';
 import type { CharacterDef } from '../battle/types';
 
 const TEAM_SIZE = 3;
@@ -18,6 +19,7 @@ export class SelectScene extends Phaser.Scene {
     private title!: Phaser.GameObjects.Text;
     private detail!: Phaser.GameObjects.Text;
     private startBtn!: Phaser.GameObjects.Text;
+    private slotImages: (Phaser.GameObjects.Image | undefined)[] = [];
 
     constructor() {
         super('Select');
@@ -32,6 +34,7 @@ export class SelectScene extends Phaser.Scene {
         this.cards.clear();
         this.slotBoxes = [];
         this.slotTexts = [];
+        this.slotImages = [];
 
         this.title = this.add
             .text(640, 40, '', { fontSize: '30px', color: '#ffffff' })
@@ -70,7 +73,7 @@ export class SelectScene extends Phaser.Scene {
                 this.toggle(def.id);
             });
 
-            this.add.rectangle(x - CARD_W / 2 + 30, y - 18, 36, 36, toColorNumber(def.color));
+            addPortrait(this, def, x - CARD_W / 2 + 30, y - 18, 48);
             this.add.text(x - CARD_W / 2 + 58, y - 30, def.name, {
                 fontSize: '18px',
                 color: '#ffffff',
@@ -140,8 +143,10 @@ export class SelectScene extends Phaser.Scene {
 
         for (let i = 0; i < TEAM_SIZE; i++) {
             const def = this.team[i] ? getCharacter(this.team[i]) : undefined;
-            this.slotBoxes[i].setFillStyle(def ? toColorNumber(def.color) : 0x1c1f30);
-            this.slotTexts[i].setText(def ? def.name : `${i + 1}`);
+            this.slotBoxes[i].setFillStyle(def ? toColorNumber(def.color) : 0x1c1f30, def ? 0.35 : 1);
+            this.slotImages[i]?.destroy();
+            this.slotImages[i] = def ? addPortrait(this, def, 110 + i * 120, 555, 72) : undefined;
+            this.slotTexts[i].setText(def ? def.name : `${i + 1}`).setY(def ? 603 : 565);
         }
 
         this.startBtn.setAlpha(full ? 1 : 0.4);

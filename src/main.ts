@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { playMusic } from './audio';
+import { PreloadScene } from './scenes/PreloadScene';
 import { MenuScene } from './scenes/MenuScene';
 import { SelectScene } from './scenes/SelectScene';
 import { MapSelectScene } from './scenes/MapSelectScene';
@@ -19,6 +20,7 @@ const game = new Phaser.Game({
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   scene: [
+    PreloadScene,
     MenuScene,
     SelectScene,
     MapSelectScene,

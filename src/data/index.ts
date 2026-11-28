@@ -22,6 +22,9 @@ export function getCharacter(id: string): CharacterDef | undefined {
 export function getPlayableCharacters(): CharacterDef[] {
   return characters.filter((c) => c.playable);
 }
+export function getCharacters(): CharacterDef[] {
+  return characters;
+}
 
 export function getItem(id: string): ItemDef | undefined {
   return items.find((i) => i.id === id);
@@ -65,6 +68,7 @@ export function createUnit(
 
   return {
     id: unitId,
+    characterId: c.id,
     name: c.name,
     team,
     color: toColorNumber(c.color),

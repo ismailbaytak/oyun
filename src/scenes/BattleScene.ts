@@ -2,20 +2,20 @@ import Phaser from 'phaser';
 import { Battle } from '../battle/Battle';
 import { chooseAiAction } from '../battle/ai';
 import { STATUS_LABELS } from '../battle/status';
-import { createUnit, getItem, getMap, getMaps, rollDrops } from '../data';
-import { addItems, recordClear } from '../save';
-import { createButton } from '../ui/button';
-import { getLoadoutBonus } from '../equipment';
+import { createUnit, getCharacter, getItem, getMap, getMaps, rollDrops } from '../data';
 import { sfx, statusSfx } from '../audio';
-
+import { getLoadoutBonus } from '../equipment';
+import { addItems, recordClear } from '../save';
+import { UnitSprite } from '../gfx/UnitSprite';
+import { createButton } from '../ui/button';
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
-
 
 interface UnitView {
   unit: Unit;
   x: number;
   y: number;
-  box: Phaser.GameObjects.Rectangle;
+  box: Phaser.GameObjects.Rectangle; // tıklama alanı ve seçim çerçevesi
+  visual: UnitSprite;
   hpBar: Phaser.GameObjects.Rectangle;
   hpText: Phaser.GameObjects.Text;
   statusText: Phaser.GameObjects.Text;
@@ -24,7 +24,8 @@ interface UnitView {
 const BOX = 96;
 const PLAYER_X = 300;
 const ENEMY_X = 980;
-const WAVE_HEAL = 0.25;
+const FRAME_COLOR = 0x2c3050;
+const WAVE_HEAL = 0.25; // dalgalar arası canlı karakterlerin yenilediği can oranı
 
 export class BattleScene extends Phaser.Scene {
   private battle!: Battle;
@@ -45,6 +46,7 @@ export class BattleScene extends Phaser.Scene {
   constructor() {
     super('Battle');
   }
+
   init(data?: { team?: string[]; mapId?: string; wave?: number; hp?: Record<string, number> }) {
     this.teamIds = data?.team ?? ['knight', 'mage', 'healer'];
     this.mapId = data?.mapId ?? getMaps()[0].id;
@@ -98,20 +100,27 @@ export class BattleScene extends Phaser.Scene {
 
       members.forEach((unit, i) => {
         const y = 360 + (i - (members.length - 1) / 2) * 170;
+        const def = getCharacter(unit.characterId);
+        if (!def) throw new Error(`Karakter bulunamadı: ${unit.characterId}`);
 
-        const box = this.add.rectangle(x, y, BOX, BOX, unit.color);
+        const box = this.add
+          .rectangle(x, y, BOX, BOX, 0x000000, 0.25)
+          .setStrokeStyle(2, FRAME_COLOR);
         box.setInteractive({ useHandCursor: true });
         box.on('pointerdown', () => this.onUnitClicked(unit));
 
+        const visual = new UnitSprite(this, def, x, y, team);
+
+        // Durum etkileri karakterin yanında, savaş alanının ortasına doğru değil dışına yazılır
         const statusText = this.add
-          .text(x, y, '', {
+          .text(team === 'player' ? x - 62 : x + 62, y, '', {
             fontSize: '14px',
             color: '#ffffff',
             stroke: '#000000',
             strokeThickness: 3,
-            align: 'center',
+            align: team === 'player' ? 'right' : 'left',
           })
-          .setOrigin(0.5);
+          .setOrigin(team === 'player' ? 1 : 0, 0.5);
 
         this.add
           .text(x, y - 62, unit.name, { fontSize: '18px', color: '#ffffff' })
@@ -124,12 +133,16 @@ export class BattleScene extends Phaser.Scene {
           .text(x, y + 80, `${unit.hp}/${unit.maxHp}`, { fontSize: '15px', color: '#cccccc' })
           .setOrigin(0.5);
 
-        this.views.set(unit.id, { unit, x, y, box, hpBar, hpText, statusText });
+        const view: UnitView = { unit, x, y, box, visual, hpBar, hpText, statusText };
+        this.views.set(unit.id, view);
+
+        // Önceki dalgada ölenler yıkık başlar
         if (unit.hp <= 0) {
-          box.setAlpha(0.15);
+          visual.setDead();
+          box.setAlpha(0.3);
           box.disableInteractive();
         }
-        this.refreshView(this.views.get(unit.id)!);
+        this.refreshView(view);
       });
     });
   }
@@ -161,9 +174,9 @@ export class BattleScene extends Phaser.Scene {
     if (turn.poison > 0) {
       this.refreshView(view);
       this.floatText(view, `-${turn.poison}`, '#a7c957');
-
-      this.info.setText(`${actor.name} zehirden ${turn.poison} hasar aldı`);
       sfx('poison');
+      view.visual.glow(0xa7c957);
+      this.info.setText(`${actor.name} zehirden ${turn.poison} hasar aldı`);
       this.time.delayedCall(900, () => this.afterTick(turn, actor, view));
     } else {
       this.afterTick(turn, actor, view);
@@ -173,7 +186,8 @@ export class BattleScene extends Phaser.Scene {
   // Zehir/sersemlik işlendikten sonra: ölüm, atlama ya da normal hamle
   private afterTick(turn: TurnStart, actor: Unit, view: UnitView) {
     if (turn.died) {
-      view.box.setAlpha(0.15);
+      view.visual.die();
+      view.box.setAlpha(0.3);
       this.refreshView(view);
       this.info.setText(`${actor.name} zehirden öldü`);
       sfx('death');
@@ -291,7 +305,11 @@ export class BattleScene extends Phaser.Scene {
 
   private animate(actor: Unit, result: ActionResult) {
     const av = this.views.get(actor.id)!;
+    const holder = av.visual.holder;
+    holder.setDepth(5); // saldırırken diğer karakterlerin üstünde çizilsin
+
     const done = () => {
+      holder.setDepth(0);
       this.busy = false;
       this.startTurn();
     };
@@ -299,8 +317,8 @@ export class BattleScene extends Phaser.Scene {
     // Hasar vermeyen yetenekler: olduğu yerde büyüme animasyonu
     if (result.skill.effect !== 'damage') {
       this.tweens.add({
-        targets: av.box,
-        scale: 1.25,
+        targets: holder,
+        scale: 1.2,
         duration: 200,
         yoyo: true,
         hold: 100,
@@ -316,7 +334,7 @@ export class BattleScene extends Phaser.Scene {
     const dir = actor.team === 'player' ? 1 : -1;
 
     this.tweens.add({
-      targets: [av.box, av.statusText],
+      targets: holder,
       x: tx - dir * 130,
       y: ty,
       duration: 250,
@@ -346,23 +364,25 @@ export class BattleScene extends Phaser.Scene {
           hit.crit ? '#ff9f1c' : '#ffd166',
           hit.crit ? 38 : 32,
         );
-        this.tweens.add({
-          targets: tv.box,
-          alpha: 0.3,
-          duration: 60,
-          yoyo: true,
-          repeat: 2,
-          onComplete: () => tv.box.setAlpha(hit.targetDied ? 0.15 : 1),
-        });
+        tv.visual.hurt(hit.crit);
       } else if (hit.kind === 'heal') {
         sfx('heal');
         this.floatText(tv, `+${hit.amount}`, '#57cc99');
+        tv.visual.glow(0x7dffb0);
       } else if (hit.applied.length === 0) {
         this.floatText(tv, 'Etkisiz', '#cccccc', 22);
+      } else {
+        tv.visual.glow(0x9bf6ff);
       }
 
       if (hit.kind !== 'damage' && hit.applied.length > 0) sfx(statusSfx(hit.applied[0]));
-      if (hit.targetDied) sfx('death');
+
+      if (hit.targetDied) {
+        sfx('death');
+        tv.visual.die();
+        tv.box.setAlpha(0.3);
+        tv.box.disableInteractive();
+      }
 
       hit.applied.forEach((type, i) => {
         this.floatText(tv, STATUS_LABELS[type], '#9bf6ff', 20, 26 * (i + 1) - 10);
@@ -396,7 +416,8 @@ export class BattleScene extends Phaser.Scene {
         stroke: '#000000',
         strokeThickness: 4,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(10);
     this.tweens.add({
       targets: t,
       y: t.y - 60,
@@ -410,7 +431,7 @@ export class BattleScene extends Phaser.Scene {
     this.views.forEach((v, id) => {
       if (this.targetIds.includes(id)) v.box.setStrokeStyle(4, 0xffd166);
       else if (id === this.currentActorId) v.box.setStrokeStyle(4, 0xffffff);
-      else v.box.setStrokeStyle();
+      else v.box.setStrokeStyle(2, FRAME_COLOR);
     });
   }
 
@@ -473,12 +494,12 @@ export class BattleScene extends Phaser.Scene {
 
     const lines = Object.entries(drops).map(([id, n]) => `${getItem(id)?.name ?? id} x${n}`);
     this.add
-      .text(640, 340, lines.length > 0 ? ['Kazanılan ödüller:', ...lines] : ['Bu seferlik eşya düşmedi.'], {
-        fontSize: '24px',
-        color: '#ffd166',
-        align: 'center',
-        lineSpacing: 8,
-      })
+      .text(
+        640,
+        340,
+        lines.length > 0 ? ['Kazanılan ödüller:', ...lines] : ['Bu seferlik eşya düşmedi.'],
+        { fontSize: '24px', color: '#ffd166', align: 'center', lineSpacing: 8 },
+      )
       .setOrigin(0.5);
 
     addButtons();
