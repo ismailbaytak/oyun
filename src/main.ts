@@ -1,5 +1,10 @@
+import '@fontsource/cinzel/700.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/700.css';
 import Phaser from 'phaser';
 import { playMusic } from './audio';
+import { addBackground } from './gfx/backgrounds';
+import { installTextDefaults } from './theme';
 import { PreloadScene } from './scenes/PreloadScene';
 import { MenuScene } from './scenes/MenuScene';
 import { SelectScene } from './scenes/SelectScene';
@@ -9,12 +14,14 @@ import { InventoryScene } from './scenes/InventoryScene';
 import { CharacterScene } from './scenes/CharacterScene';
 import { SettingsScene } from './scenes/SettingsScene';
 
+installTextDefaults();
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   width: 1280,
   height: 720,
   parent: 'game',
-  backgroundColor: '#1d1f2b',
+  backgroundColor: '#0b0c1e',
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -31,11 +38,15 @@ const game = new Phaser.Game({
   ],
 });
 
-// Müzik: savaş sahnesinde savaş müziği, diğer tüm sahnelerde menü müziği
+// Her sahne oluşturulduğunda: arka plan (savaş hariç), müzik ve solma efekti
 game.events.once(Phaser.Core.Events.READY, () => {
   game.scene.getScenes(false).forEach((scene) => {
+    const key = scene.scene.key;
     scene.events.on(Phaser.Scenes.Events.CREATE, () => {
-      playMusic(scene.scene.key === 'Battle' ? 'battle' : 'menu');
+      if (key === 'Preload') return;
+      if (key !== 'Battle') addBackground(scene, 'menu');
+      playMusic(key === 'Battle' ? 'battle' : 'menu');
+      scene.cameras.main.fadeIn(250, 10, 10, 30);
     });
   });
 });

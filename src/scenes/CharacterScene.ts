@@ -26,6 +26,8 @@ import { loadSave } from '../save';
 import { createButton } from '../ui/button';
 import { sfx } from '../audio';
 import { addPortrait } from '../gfx/portrait';
+import { COLORS } from '../theme';
+import { addPanel, addTitle } from '../ui/panel';
 import type { SaveData } from '../save';
 import type { EquipSlot } from '../battle/types';
 
@@ -52,9 +54,11 @@ export class CharacterScene extends Phaser.Scene {
     this.message = '';
     this.dynamic = [];
 
-    this.add
-      .text(640, 36, 'Karakterler ve Ekipman', { fontSize: '30px', color: '#ffffff' })
-      .setOrigin(0.5);
+    addTitle(this, 'Karakterler ve Ekipman', 36);
+    addPanel(this, 640, 143, 1220, 150);
+    addPanel(this, 230, 417, 380, 365);
+    addPanel(this, 640, 417, 410, 365);
+    addPanel(this, 1055, 417, 380, 365);
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
 
     this.render();
@@ -97,8 +101,8 @@ export class CharacterScene extends Phaser.Scene {
 
       const bg = this.track(
         this.add
-          .rectangle(x, y, 180, 40, selected ? 0x4d5380 : 0x2a2e45)
-          .setStrokeStyle(selected ? 3 : 2, selected ? 0xffd166 : 0x3a3f5c),
+          .rectangle(x, y, 180, 40, selected ? COLORS.cardSelected : COLORS.card)
+          .setStrokeStyle(selected ? 3 : 2, selected ? COLORS.accent : COLORS.border),
       );
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerdown', () => {
@@ -152,8 +156,8 @@ export class CharacterScene extends Phaser.Scene {
 
       const bg = this.track(
         this.add
-          .rectangle(230, y, 340, 44, active ? 0x4d5380 : 0x2a2e45)
-          .setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0x3a3f5c),
+          .rectangle(230, y, 340, 44, active ? COLORS.cardSelected : COLORS.card)
+          .setStrokeStyle(active ? 3 : 2, active ? COLORS.accent : COLORS.border),
       );
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerdown', () => {
@@ -207,8 +211,8 @@ export class CharacterScene extends Phaser.Scene {
 
       const bg = this.track(
         this.add
-          .rectangle(640, y, 400, 34, selected ? 0x4d5380 : 0x2a2e45)
-          .setStrokeStyle(selected ? 3 : 1, selected ? 0xffd166 : 0x3a3f5c),
+          .rectangle(640, y, 400, 34, selected ? COLORS.cardSelected : COLORS.card)
+          .setStrokeStyle(selected ? 3 : 1, selected ? COLORS.accent : COLORS.border),
       );
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerdown', () => {

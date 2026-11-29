@@ -3,6 +3,9 @@ import { getCharacter, getPlayableCharacters, getSkill, toColorNumber } from '..
 import { createButton } from '../ui/button';
 import { setLastTeam } from '../save';
 import { addPortrait } from '../gfx/portrait';
+import { COLORS, FONT_TITLE, TEXT } from '../theme';
+import { addPanel } from '../ui/panel';
+import type { UiButton } from '../ui/button';
 import type { CharacterDef } from '../battle/types';
 
 const TEAM_SIZE = 3;
@@ -18,7 +21,8 @@ export class SelectScene extends Phaser.Scene {
     private slotTexts: Phaser.GameObjects.Text[] = [];
     private title!: Phaser.GameObjects.Text;
     private detail!: Phaser.GameObjects.Text;
-    private startBtn!: Phaser.GameObjects.Text;
+    //private startBtn!: Phaser.GameObjects.Text;
+    private startBtn!: UiButton;
     private slotImages: (Phaser.GameObjects.Image | undefined)[] = [];
 
     constructor() {
@@ -35,9 +39,18 @@ export class SelectScene extends Phaser.Scene {
         this.slotBoxes = [];
         this.slotTexts = [];
         this.slotImages = [];
+        addPanel(this, 640, 252, 1220, 380);
+        addPanel(this, 640, 560, 1220, 170);
 
         this.title = this.add
-            .text(640, 40, '', { fontSize: '30px', color: '#ffffff' })
+            .text(640, 40, '', {
+                fontFamily: FONT_TITLE,
+                fontStyle: '700',
+                fontSize: '32px',
+                color: TEXT.accent,
+                stroke: '#1a1020',
+                strokeThickness: 5,
+            })
             .setOrigin(0.5);
 
         this.buildGrid();
@@ -65,7 +78,7 @@ export class SelectScene extends Phaser.Scene {
             const x = startX + (i % COLS) * (CARD_W + GAP);
             const y = 130 + Math.floor(i / COLS) * (CARD_H + GAP);
 
-            const bg = this.add.rectangle(x, y, CARD_W, CARD_H, 0x2a2e45);
+            const bg = this.add.rectangle(x, y, CARD_W, CARD_H, COLORS.card);
             bg.setInteractive({ useHandCursor: true });
             bg.on('pointerover', () => this.showDetail(def));
             bg.on('pointerdown', () => {
@@ -99,7 +112,7 @@ export class SelectScene extends Phaser.Scene {
 
         for (let i = 0; i < TEAM_SIZE; i++) {
             const x = 110 + i * 120;
-            const box = this.add.rectangle(x, 565, 96, 96, 0x1c1f30).setStrokeStyle(2, 0x3a3f5c);
+            const box = this.add.rectangle(x, 565, 96, 96, COLORS.cardDim).setStrokeStyle(2, COLORS.border);
             box.setInteractive({ useHandCursor: true });
             // Dolu kutuya tıklamak karakteri takımdan çıkarır
             box.on('pointerdown', () => {
@@ -137,13 +150,13 @@ export class SelectScene extends Phaser.Scene {
 
         this.cards.forEach((bg, id) => {
             const selected = this.team.includes(id);
-            bg.setStrokeStyle(selected ? 4 : 2, selected ? 0xffd166 : 0x3a3f5c);
-            bg.setFillStyle(!selected && full ? 0x1c1f30 : 0x2a2e45);
+            bg.setStrokeStyle(selected ? 4 : 2, selected ? COLORS.accent : COLORS.border);
+            bg.setFillStyle(!selected && full ? COLORS.cardDim : COLORS.card);
         });
 
         for (let i = 0; i < TEAM_SIZE; i++) {
             const def = this.team[i] ? getCharacter(this.team[i]) : undefined;
-            this.slotBoxes[i].setFillStyle(def ? toColorNumber(def.color) : 0x1c1f30, def ? 0.35 : 1);
+            this.slotBoxes[i].setFillStyle(def ? toColorNumber(def.color) : COLORS.cardDim, def ? 0.35 : 1);
             this.slotImages[i]?.destroy();
             this.slotImages[i] = def ? addPortrait(this, def, 110 + i * 120, 555, 72) : undefined;
             this.slotTexts[i].setText(def ? def.name : `${i + 1}`).setY(def ? 603 : 565);

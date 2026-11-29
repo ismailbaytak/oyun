@@ -2,6 +2,7 @@
   {
     "id": "goblin-forest",
     "name": "Goblin Ormanı",
+    "background": "forest",
     "description": "Başlangıç haritası: goblinler ve kurtlar",
     "waves": [
       ["goblin", "goblin"],
@@ -19,6 +20,7 @@
   {
     "id": "stone-caves",
     "name": "Taş Mağara",
+    "background": "cave",
     "description": "İskeletler ve taş golemler",
     "waves": [
       ["skeleton", "skeleton"],
@@ -35,6 +37,7 @@
   {
     "id": "orc-fortress",
     "name": "Ork Kalesi",
+    "background": "fortress",
     "description": "Zorlu ork birlikleri",
     "waves": [
       ["orc", "orc"],

@@ -115,6 +115,7 @@ export interface MapDef {
   description: string;
   waves: string[][]; // her dalga: düşman karakter id'leri (en fazla 3)
   drops: DropDef[];
+  background?: string;
 }
 export type StatBonus = Partial<Record<'maxHp' | 'atk' | 'def' | 'spd', number>>;
 

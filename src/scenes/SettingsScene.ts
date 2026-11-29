@@ -2,7 +2,10 @@ import Phaser from 'phaser';
 import { getSettings, reloadSettings, setMusicEnabled, setSfxEnabled } from '../audio';
 import { downloadSave, pickAndImportSave } from '../backup';
 import { resetSave } from '../save';
+import { FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
+import type { UiButton } from '../ui/button';
+import { addPanel, addTitle } from '../ui/panel';
 
 export class SettingsScene extends Phaser.Scene {
   private message!: Phaser.GameObjects.Text;
@@ -12,14 +15,26 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   create() {
-    this.add.text(640, 40, 'Ayarlar', { fontSize: '30px', color: '#ffffff' }).setOrigin(0.5);
+    addTitle(this, 'Ayarlar');
+    addPanel(this, 640, 385, 760, 520);
 
     const onOff = (on: boolean) => (on ? 'Açık' : 'Kapalı');
+    const section = (y: number, label: string) =>
+      this.add
+        .text(640, y, label, {
+          fontFamily: FONT_TITLE,
+          fontStyle: '700',
+          fontSize: '18px',
+          color: TEXT.muted,
+        })
+        .setOrigin(0.5);
 
-    const sfxBtn: Phaser.GameObjects.Text = createButton(
+    section(155, 'SES');
+
+    const sfxBtn: UiButton = createButton(
       this,
       640,
-      150,
+      205,
       `Efekt sesleri: ${onOff(getSettings().sfx)}`,
       () => {
         setSfxEnabled(!getSettings().sfx);
@@ -28,10 +43,10 @@ export class SettingsScene extends Phaser.Scene {
       24,
     );
 
-    const musicBtn: Phaser.GameObjects.Text = createButton(
+    const musicBtn: UiButton = createButton(
       this,
       640,
-      230,
+      275,
       `Müzik: ${onOff(getSettings().music)}`,
       () => {
         setMusicEnabled(!getSettings().music);
@@ -40,22 +55,24 @@ export class SettingsScene extends Phaser.Scene {
       24,
     );
 
+    section(345, 'KAYIT');
+
     createButton(
       this,
       640,
-      340,
+      395,
       'Kaydı Dışa Aktar (yedek al)',
       () => {
         downloadSave();
         this.showMessage('Yedek dosyası indirildi', true);
       },
-      24,
+      22,
     );
 
     createButton(
       this,
       640,
-      420,
+      460,
       'Kaydı İçe Aktar (yedekten yükle)',
       () => {
         pickAndImportSave((ok, msg) => {
@@ -63,14 +80,14 @@ export class SettingsScene extends Phaser.Scene {
           this.showMessage(msg, ok);
         });
       },
-      24,
+      22,
     );
 
     let armed = false;
-    const resetBtn: Phaser.GameObjects.Text = createButton(
+    const resetBtn: UiButton = createButton(
       this,
       640,
-      520,
+      540,
       'Kaydı Sıfırla',
       () => {
         if (!armed) {
@@ -82,17 +99,17 @@ export class SettingsScene extends Phaser.Scene {
         reloadSettings();
         this.scene.restart();
       },
-      24,
+      22,
     );
 
     this.message = this.add
-      .text(640, 610, '', { fontSize: '20px', color: '#9bf6ff' })
+      .text(640, 602, '', { fontSize: '20px', color: TEXT.info })
       .setOrigin(0.5);
 
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
   }
 
   private showMessage(text: string, ok: boolean) {
-    this.message.setText(text).setColor(ok ? '#9bf6ff' : '#ff6b6b');
+    this.message.setText(text).setColor(ok ? TEXT.info : TEXT.bad);
   }
 }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Battle } from '../battle/Battle';
-import { chooseAiAction } from '../battle/ai';
+//import { chooseAiAction } from '../battle/ai';
 import { STATUS_LABELS } from '../battle/status';
 import { createUnit, getCharacter, getItem, getMap, getMaps, rollDrops } from '../data';
 import { sfx, statusSfx } from '../audio';
@@ -8,6 +8,10 @@ import { getLoadoutBonus } from '../equipment';
 import { addItems, recordClear } from '../save';
 import { UnitSprite } from '../gfx/UnitSprite';
 import { createButton } from '../ui/button';
+import { addBackground } from '../gfx/backgrounds';
+import { FONT_TITLE } from '../theme';
+import { chooseAiAction, chooseAutoAction } from '../battle/ai';
+import { AutoButton } from '../ui/AutoButton';
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
 
 interface UnitView {
@@ -42,6 +46,8 @@ export class BattleScene extends Phaser.Scene {
   private mapId = '';
   private waveIndex = 0;
   private carryHp: Record<string, number> = {};
+  private auto = false;
+  private autoBtn!: AutoButton;
 
   constructor() {
     super('Battle');
@@ -63,6 +69,9 @@ export class BattleScene extends Phaser.Scene {
     this.targetIds = [];
 
     const map = getMap(this.mapId) ?? getMaps()[0];
+    addBackground(this, map.background ?? 'plains');
+    this.add.rectangle(640, 0, 1280, 112, 0x000000, 0.4).setOrigin(0.5, 0);
+    this.add.rectangle(640, 720, 1280, 110, 0x000000, 0.45).setOrigin(0.5, 1);
 
     const playerUnits = this.teamIds.map((id, i) => {
       const unit = createUnit(id, `p${i + 1}`, 'player', getLoadoutBonus(id));
@@ -80,14 +89,45 @@ export class BattleScene extends Phaser.Scene {
       color: '#aaaaaa',
     });
     this.info = this.add
-      .text(640, 40, '', { fontSize: '28px', color: '#ffffff' })
+      .text(640, 40, '', {
+        fontFamily: FONT_TITLE,
+        fontStyle: '700',
+        fontSize: '26px',
+        color: '#fff6dc',
+        stroke: '#1a1020',
+        strokeThickness: 4,
+      })
       .setOrigin(0.5);
     this.orderText = this.add
-      .text(640, 80, '', { fontSize: '18px', color: '#aaaaaa' })
+      .text(640, 85, '', {
+        fontSize: '16px',
+        color: '#ffffff',
+        align: 'center',
+      })
       .setOrigin(0.5);
+
     this.hint = this.add
-      .text(640, 640, '', { fontSize: '18px', color: '#cccccc' })
+      .text(640, 625, '', {
+        fontSize: '16px',
+        color: '#ffd166',
+        align: 'center',
+      })
       .setOrigin(0.5);
+
+    // Oto savaş düğmesi (durum dalgalar arasında korunur)
+    this.auto = this.registry.get('autoBattle') === true;
+    this.autoBtn = new AutoButton(this, 1216, 64, this.auto, (on) => this.setAuto(on));
+    this.add.existing(this.autoBtn);
+    this.autoBtn.on('pointerover', () =>
+      this.hint.setText('Oto savaş: açıkken takımın kendiliğinden oynar (kısayol: A)'),
+    );
+    this.autoBtn.on('pointerout', () => this.hint.setText(''));
+
+    const onAutoKey = () => this.setAuto(!this.auto);
+    this.input.keyboard?.on('keydown-A', onAutoKey);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown-A', onAutoKey);
+    });
 
     this.spawnViews();
     this.startTurn();
@@ -208,19 +248,54 @@ export class BattleScene extends Phaser.Scene {
 
     this.refreshView(view);
 
-    if (actor.team === 'player') {
+    if (actor.team === 'player' && !this.auto) {
       this.busy = false;
       this.info.setText(`${actor.name} sırası - bir yetenek seç`);
       this.showMenu(actor);
     } else {
-      this.info.setText(`${actor.name} hamle yapıyor...`);
-      this.time.delayedCall(800, () => {
-        const choice = chooseAiAction(this.battle, actor);
-        this.execute(choice.skillId, choice.targetId);
-      });
+      this.playForActor(actor, actor.team === 'player' ? 650 : 800);
     }
   }
+  // Yapay zeka bir hamle yapar: düşmanlar için rastgele, oto modundaki oyuncular için puanlı seçim
+  private playForActor(actor: Unit, delay: number) {
+    this.busy = true;
+    this.info.setText(
+      `${actor.name} hamle yapıyor...${actor.team === 'player' ? ' (oto)' : ''}`,
+    );
 
+    this.time.delayedCall(delay, () => {
+      // Bekleme sırasında oto kapatıldıysa menüyü göster
+      if (actor.team === 'player' && !this.auto) {
+        this.busy = false;
+        this.info.setText(`${actor.name} sırası - bir yetenek seç`);
+        this.showMenu(actor);
+        return;
+      }
+      const choice =
+        actor.team === 'player'
+          ? chooseAutoAction(this.battle, actor)
+          : chooseAiAction(this.battle, actor);
+      this.execute(choice.skillId, choice.targetId);
+    });
+  }
+
+  private setAuto(on: boolean) {
+    this.auto = on;
+    this.registry.set('autoBattle', on);
+    this.autoBtn.setAuto(on);
+    this.hint.setText('');
+
+    // Oyuncunun seçim yapmasını beklediği bir anda açıldıysa hemen oynat
+    if (!on || this.busy || !this.currentActorId || this.battle.winner) return;
+    const actor = this.battle.units.find((u) => u.id === this.currentActorId);
+    if (!actor || actor.team !== 'player') return;
+
+    this.clearMenu();
+    this.pendingSkill = null;
+    this.targetIds = [];
+    this.refreshStrokes();
+    this.playForActor(actor, 350);
+  }
   private execute(skillId: string, targetId?: string) {
     this.busy = true;
     this.clearMenu();
