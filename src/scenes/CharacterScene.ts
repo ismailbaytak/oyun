@@ -4,7 +4,6 @@ import {
   getItem,
   getItems,
   getPlayableCharacters,
-  toColorNumber,
 } from '../data';
 import {
   MAX_LEVEL,
