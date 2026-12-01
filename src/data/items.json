@@ -1,5 +1,33 @@
 [
   {
+    "id": "iron-ore",
+    "name": "Demir Cevheri",
+    "type": "material",
+    "rarity": "common",
+    "description": "İleride + basma işleminde kullanılacak"
+  },
+  {
+    "id": "goblin-fang",
+    "name": "Goblin Dişi",
+    "type": "material",
+    "rarity": "common",
+    "description": "İleride + basma işleminde kullanılacak"
+  },
+  {
+    "id": "orc-hide",
+    "name": "Ork Postu",
+    "type": "material",
+    "rarity": "rare",
+    "description": "İleride + basma işleminde kullanılacak"
+  },
+  {
+    "id": "glow-crystal",
+    "name": "Parlayan Kristal",
+    "type": "material",
+    "rarity": "epic",
+    "description": "İleride + basma işleminde kullanılacak"
+  },
+  {
     "id": "exp-fruit-small",
     "name": "Küçük Tecrübe Meyvesi",
     "type": "fruit",

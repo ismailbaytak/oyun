@@ -3,11 +3,12 @@ import charactersJson from './characters.json';
 import itemsJson from './items.json';
 import mapsJson from './maps.json';
 import { statsAtLevel } from '../leveling';
+import { GEAR_SLOTS, GEAR_TIERS, gearId, generateGearItems } from '../gear';
 import type { CharacterDef, ItemDef, MapDef, SkillDef, StatBonus, Team, Unit } from '../battle/types';
 
 const skills = skillsJson as unknown as SkillDef[];
 const characters = charactersJson as unknown as CharacterDef[];
-const items = itemsJson as unknown as ItemDef[];
+const items = [...(itemsJson as unknown as ItemDef[]), ...generateGearItems()];
 const maps = mapsJson as unknown as MapDef[];
 
 export const toColorNumber = (hex: string): number => parseInt(hex.replace('#', ''), 16);
@@ -141,4 +142,87 @@ export function rollExpFruits(
     result[smallest.id] = (result[smallest.id] ?? 0) + 1;
   }
   return result;
+}
+// Bir bölümde düşebilecek eşya seviyeleri (bölüme yakın olanlar)
+export function candidateTiers(map: MapDef, stage: number): number[] {
+  const cfg = map.itemDrops;
+  if (!cfg) return [];
+
+  const inWindow = GEAR_TIERS.filter(
+    (level) => level <= stage + cfg.lookAhead && level >= stage - cfg.lookBehind,
+  );
+  if (inWindow.length > 0) return inWindow;
+
+  // Pencerede hiç seviye yoksa bölüme en yakın olanı kullan
+  const nearest = GEAR_TIERS.reduce((a, b) =>
+    Math.abs(b - stage) < Math.abs(a - stage) ? b : a,
+  );
+  return [nearest];
+}
+
+// Arayüz için: ilk eşya zarının şansı ve düşebilecek seviye aralığı
+export function getItemDropInfo(
+  map: MapDef,
+  stage: number,
+): { chance: number; minLevel: number; maxLevel: number } | null {
+  const cfg = map.itemDrops;
+  if (!cfg || cfg.chances.length === 0) return null;
+
+  const tiers = candidateTiers(map, stage);
+  if (tiers.length === 0) return null;
+
+  const milestone = stage % 10 === 0 ? (cfg.milestoneBonus ?? 0) : 0;
+  return {
+    chance: Math.min(1, cfg.chances[0] + milestone),
+    minLevel: Math.min(...tiers),
+    maxLevel: Math.max(...tiers),
+  };
+}
+
+// Bölüme yakın seviyeler daha olası, bölümden yüksek olanlar daha nadir
+function pickTier(tiers: number[], stage: number, rng: () => number): number {
+  const weights = tiers.map((level) => (level > stage ? 0.4 : 1 / (1 + (stage - level) / 8)));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let roll = rng() * total;
+  for (let i = 0; i < tiers.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return tiers[i];
+  }
+  return tiers[tiers.length - 1];
+}
+
+// Bölüm sonunda düşen ekipmanlar: { eşyaId: adet }
+export function rollItemDrops(
+  map: MapDef,
+  stage: number,
+  rng: () => number = Math.random,
+): Record<string, number> {
+  const cfg = map.itemDrops;
+  if (!cfg) return {};
+  const tiers = candidateTiers(map, stage);
+  if (tiers.length === 0) return {};
+
+  const milestone = stage % 10 === 0 ? (cfg.milestoneBonus ?? 0) : 0;
+  const result: Record<string, number> = {};
+
+  cfg.chances.forEach((chance, i) => {
+    if (rng() >= chance + (i === 0 ? milestone : 0)) return;
+    const level = pickTier(tiers, stage, rng);
+    const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
+    const id = gearId(slot, level);
+    result[id] = (result[id] ?? 0) + 1;
+  });
+  return result;
+}
+
+// Bölüm sonunda düşen altın miktarı
+export function rollGold(
+  map: MapDef,
+  stage: number,
+  bonus = 1,
+  rng: () => number = Math.random,
+): number {
+  if (!map.gold) return 0;
+  const raw = map.gold.base * Math.pow(stage, map.gold.exponent) * bonus * (0.85 + rng() * 0.3);
+  return Math.max(1, Math.round(raw));
 }

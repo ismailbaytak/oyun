@@ -1,18 +1,18 @@
-import { getItem } from './data';
-import upgradesJson from './data/upgrades.json';
+import { getCharacter, getItem } from './data';
+import {
+  GOLD_MAX_PLUS,
+  MAX_PLUS,
+  REQUIRE_CHARACTER_LEVEL,
+  computeBonus,
+  goldCost,
+} from './gear';
+import { getLevelState } from './progression';
 import { loadSave, writeSave } from './save';
 import type { EquipSlot, ItemDef, StatBonus } from './battle/types';
 import type { SaveData } from './save';
 
-interface UpgradeConfig {
-  maxLevel: number;
-  bonusPerLevel: number;
-  costs: Record<string, { itemId: string; perLevel: number }[]>;
-}
+export { GOLD_MAX_PLUS, MAX_PLUS };
 
-const upgrades = upgradesJson as unknown as UpgradeConfig;
-
-export const MAX_LEVEL = upgrades.maxLevel;
 export const SLOTS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 
 export const SLOT_LABELS: Record<string, string> = {
@@ -37,18 +37,10 @@ export const RARITY_LABELS: Record<string, string> = {
   epic: 'Destansı',
 };
 
-export interface Cost {
-  itemId: string;
-  count: number;
-}
-
-// Bir ekipmanın belirli seviyedeki stat bonusu
-export function bonusAtLevel(item: ItemDef, level: number): StatBonus {
-  const out: StatBonus = {};
-  for (const [stat, base] of Object.entries(item.bonus ?? {}) as [keyof StatBonus, number][]) {
-    out[stat] = Math.round(base * (1 + upgrades.bonusPerLevel * level));
-  }
-  return out;
+// Eşyanın belirli + seviyesindeki stat bonusu
+export function bonusAtLevel(item: ItemDef, plus: number): StatBonus {
+  if (!item.slot || item.itemLevel === undefined) return {};
+  return computeBonus(item.slot, item.itemLevel, plus);
 }
 
 export function formatBonus(bonus: StatBonus): string {
@@ -57,15 +49,10 @@ export function formatBonus(bonus: StatBonus): string {
     .join(', ');
 }
 
-// Sonraki seviyeye çıkmanın maliyeti; en yüksek seviyedeyse null
-export function upgradeCost(item: ItemDef, level: number): Cost[] | null {
-  if (level >= upgrades.maxLevel) return null;
-  const defs = upgrades.costs[item.rarity ?? 'common'] ?? [];
-  return defs.map((d) => ({ itemId: d.itemId, count: d.perLevel * (level + 1) }));
-}
-
-export function canAfford(save: SaveData, cost: Cost[]): boolean {
-  return cost.every((c) => (save.inventory[c.itemId] ?? 0) >= c.count);
+// Altınla bir sonraki + seviyesine çıkmanın maliyeti; altınla çıkılamıyorsa null
+export function upgradeGoldCost(item: ItemDef, plus: number): number | null {
+  if (item.itemLevel === undefined || plus >= GOLD_MAX_PLUS) return null;
+  return goldCost(item.itemLevel, plus);
 }
 
 // Bir ekipman parçasını şu an takan karakterin id'si
@@ -92,20 +79,44 @@ export function getLoadoutBonus(characterId: string, save: SaveData = loadSave()
   return total;
 }
 
-export function equip(characterId: string, uid: string) {
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+}
+
+export function equip(characterId: string, uid: string): ActionResult {
   const save = loadSave();
   const inst = save.equipment.find((e) => e.uid === uid);
-  const slot = inst ? getItem(inst.itemId)?.slot : undefined;
-  if (!slot) return;
+  const item = inst ? getItem(inst.itemId) : undefined;
+  const slot = item?.slot;
+  if (!inst || !item || !slot) return { ok: false, message: 'Eşya bulunamadı' };
+
+  // Karakter seviyesi şartı
+  const level = getLevelState(save, characterId).level;
+  if (REQUIRE_CHARACTER_LEVEL && item.itemLevel !== undefined && level < item.itemLevel) {
+    return { ok: false, message: `Bu eşya için karakter seviyesi ${item.itemLevel} gerekir` };
+  }
 
   // Başka bir karakterdeyse oradan al
-  for (const slots of Object.values(save.loadouts)) {
+  let fromId: string | undefined;
+  for (const [id, slots] of Object.entries(save.loadouts)) {
     for (const s of SLOTS) {
-      if (slots[s] === uid) delete slots[s];
+      if (slots[s] === uid) {
+        delete slots[s];
+        fromId = id;
+      }
     }
   }
   save.loadouts[characterId] = { ...(save.loadouts[characterId] ?? {}), [slot]: uid };
   writeSave(save);
+
+  const fromName = fromId ? getCharacter(fromId)?.name : undefined;
+  return {
+    ok: true,
+    message: fromName
+      ? `${item.name}, ${fromName} üzerinden alınıp takıldı`
+      : `${item.name} takıldı`,
+  };
 }
 
 export function unequip(characterId: string, slot: EquipSlot) {
@@ -116,19 +127,25 @@ export function unequip(characterId: string, slot: EquipSlot) {
   writeSave(save);
 }
 
-export function upgrade(uid: string): { ok: boolean; message: string } {
+// Altınla geliştirme: +4'e kadar. Sonrası özel malzeme gerektirir (sonraki aşama).
+export function upgrade(uid: string): ActionResult {
   const save = loadSave();
   const inst = save.equipment.find((e) => e.uid === uid);
   const item = inst ? getItem(inst.itemId) : undefined;
   if (!inst || !item) return { ok: false, message: 'Eşya bulunamadı' };
 
-  const cost = upgradeCost(item, inst.level);
-  if (!cost) return { ok: false, message: 'Bu eşya zaten en yüksek seviyede' };
-  if (!canAfford(save, cost)) return { ok: false, message: 'Yeterli malzeme yok' };
+  if (inst.level >= MAX_PLUS) return { ok: false, message: `Bu eşya zaten +${MAX_PLUS}` };
 
-  cost.forEach((c) => {
-    save.inventory[c.itemId] -= c.count;
-  });
+  const cost = upgradeGoldCost(item, inst.level);
+  if (cost === null) {
+    return {
+      ok: false,
+      message: `+${GOLD_MAX_PLUS} sonrası için özel + basma malzemesi gerekir (yakında)`,
+    };
+  }
+  if (save.gold < cost) return { ok: false, message: 'Yeterli altın yok' };
+
+  save.gold -= cost;
   inst.level++;
   writeSave(save);
   return { ok: true, message: `${item.name} +${inst.level} oldu!` };

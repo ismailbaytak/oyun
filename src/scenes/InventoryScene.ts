@@ -5,6 +5,7 @@ import { loadSave } from '../save';
 import { TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import { addPanel, addTitle } from '../ui/panel';
+import { addGoldBadge } from '../ui/gold';
 import type { ItemDef } from '../battle/types';
 
 const MAX_ROWS = 13;
@@ -26,6 +27,7 @@ export class InventoryScene extends Phaser.Scene {
     addPanel(this, 640, 390, 1180, 520);
 
     const save = loadSave();
+    addGoldBadge(this, 1090, 44, save.gold);
     const rows: Row[] = [];
 
     for (const item of getItems()) {

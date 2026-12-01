@@ -1,0 +1,42 @@
+{
+  "tiers": [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50],
+  "tierNames": {
+    "1": "Paslı",
+    "5": "Bakır",
+    "10": "Demir",
+    "15": "Çelik",
+    "20": "Gümüş",
+    "25": "Altın",
+    "30": "Mithril",
+    "35": "Ejder",
+    "40": "Gölge",
+    "45": "Kadim",
+    "50": "Ölümsüz"
+  },
+  "maxPlus": 9,
+  "goldMaxPlus": 4,
+  "plusBonus": 0.08,
+  "goldCost": { "base": 20, "levelExponent": 1.15 },
+  "requireCharacterLevel": true,
+  "slots": {
+    "weapon": {
+      "noun": "Kılıç",
+      "stats": { "atk": { "base": 3, "perLevel": 0.5 } }
+    },
+    "armor": {
+      "noun": "Zırh",
+      "stats": {
+        "def": { "base": 2, "perLevel": 0.4 },
+        "maxHp": { "base": 10, "perLevel": 3 }
+      }
+    },
+    "accessory": {
+      "noun": "Yüzük",
+      "stats": {
+        "maxHp": { "base": 8, "perLevel": 2.5 },
+        "atk": { "base": 1, "perLevel": 0.2 },
+        "spd": { "base": 1, "perLevel": 0.08 }
+      }
+    }
+  }
+}

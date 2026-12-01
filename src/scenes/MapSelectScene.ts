@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
-import { getCharacter, getItem, getMapEnemyIds, getMaps, getStageCount } from '../data';
+import { getCharacter, getItem, getMap, getMapEnemyIds, getMaps, getStageCount } from '../data';
 import { bgKey } from '../gfx/backgrounds';
 import { getStageProgress } from '../save';
 import { COLORS, FONT_TITLE, TEXT } from '../theme';
@@ -30,8 +30,19 @@ export class MapSelectScene extends Phaser.Scene {
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Select', { team: this.team }), 20);
   }
 
+  // Haritanın neden kilitli olduğunu döndürür; açıksa null
+  private lockReason(map: MapDef): string | null {
+    if (map.enabled === false) return 'Kilitli: ilerledikçe yeni haritalar açılacak';
+    if (map.unlock && getStageProgress(map.unlock.mapId) < map.unlock.stage) {
+      const from = getMap(map.unlock.mapId)?.name ?? map.unlock.mapId;
+      return `Kilitli: ${from} ${map.unlock.stage}. bölümü tamamla`;
+    }
+    return null;
+  }
+
   private buildCard(map: MapDef, y: number) {
-    const enabled = map.enabled !== false;
+    const lockReason = this.lockReason(map);
+    const enabled = lockReason === null;
     const count = getStageCount(map);
 
     addPanel(this, 640, y, CARD_W, CARD_H);
@@ -64,7 +75,7 @@ export class MapSelectScene extends Phaser.Scene {
     });
 
     if (!enabled) {
-      this.add.text(textX, y + 14, 'Kilitli: ilerledikçe yeni haritalar açılacak', {
+      this.add.text(textX, y + 22, lockReason ?? 'Kilitli', {
         fontSize: '16px',
         fontStyle: '700',
         color: LOCKED_TEXT,
@@ -77,6 +88,8 @@ export class MapSelectScene extends Phaser.Scene {
       .join(', ');
     const rewards: string[] = [];
     if (map.exp) rewards.push('Tecrübe meyveleri');
+    if (map.gold) rewards.push('Altın');
+    if (map.itemDrops) rewards.push('Seviyeli ekipman');
     rewards.push(...map.drops.map((d) => getItem(d.itemId)?.name ?? d.itemId));
 
     this.add.text(textX, y + 4, `Düşmanlar: ${enemyNames}`, {

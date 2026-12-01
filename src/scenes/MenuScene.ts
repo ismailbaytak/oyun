@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { loadSave } from '../save';
 import { COLORS, FONT_TITLE, GAME_TAGLINE, GAME_TITLE, TEXT } from '../theme';
+import { addGoldBadge } from '../ui/gold';
 import { createButton } from '../ui/button';
 
 export class MenuScene extends Phaser.Scene {
@@ -10,6 +11,7 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     this.drawEmblem(640, 120);
+        addGoldBadge(this, 1090, 40, loadSave().gold);
 
     const title = this.add
       .text(640, 232, GAME_TITLE, {

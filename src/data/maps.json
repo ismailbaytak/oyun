@@ -22,20 +22,25 @@
   {
     "id": "stone-caves",
     "name": "Taş Mağara",
-    "description": "İskeletler ve taş golemler",
+    "description": "Kristallerle dolu eski bir mağara: ekipman ve altın burada bulunur",
     "background": "cave",
-    "enabled": false,
-    "waves": [
-      ["skeleton", "skeleton"],
-      ["orc", "skeleton"],
-      ["golem", "skeleton", "skeleton"]
+    "unlock": { "mapId": "goblin-forest", "stage": 5 },
+    "stageCount": 50,
+    "stages": [
+      { "from": 1, "to": 4, "waves": [["skeleton", "skeleton"]] },
+      { "from": 5, "to": 9, "waves": [["skeleton", "skeleton"], ["skeleton", "skeleton", "skeleton"]] },
+      { "from": 10, "to": 10, "waves": [["skeleton", "skeleton", "skeleton"], ["skeleton", "orc", "skeleton"], ["golem", "skeleton"]] },
+      { "from": 11, "to": 19, "waves": [["skeleton", "skeleton", "orc"], ["orc", "skeleton", "skeleton"], ["golem", "skeleton", "skeleton"]] },
+      { "from": 20, "to": 20, "waves": [["orc", "skeleton", "orc"], ["golem", "orc"], ["golem", "skeleton", "golem"]] },
+      { "from": 21, "to": 29, "waves": [["skeleton", "orc", "golem"], ["golem", "orc", "skeleton"], ["golem", "golem", "skeleton"]] },
+      { "from": 30, "to": 30, "waves": [["orc", "golem", "orc"], ["golem", "golem", "skeleton"], ["golem", "golem", "golem"]] },
+      { "from": 31, "to": 39, "waves": [["golem", "orc", "golem"], ["golem", "golem", "orc"], ["golem", "golem", "golem"]] },
+      { "from": 40, "to": 40, "waves": [["golem", "golem", "orc"], ["golem", "golem", "golem"], ["golem", "golem", "golem"]] },
+      { "from": 41, "to": 50, "waves": [["golem", "golem", "golem"], ["golem", "golem", "golem"], ["golem", "golem", "golem"]] }
     ],
-    "drops": [
-      { "itemId": "iron-ore", "chance": 0.9, "min": 1, "max": 3 },
-      { "itemId": "iron-sword", "chance": 0.12 },
-      { "itemId": "iron-armor", "chance": 0.12 },
-      { "itemId": "glow-crystal", "chance": 0.15 }
-    ]
+    "gold": { "base": 30, "exponent": 1.3 },
+    "itemDrops": { "chances": [0.3, 0.08], "milestoneBonus": 0.3, "lookAhead": 3, "lookBehind": 14 },
+    "drops": []
   },
   {
     "id": "orc-fortress",
@@ -48,12 +53,6 @@
       ["golem", "orc"],
       ["golem", "orc", "golem"]
     ],
-    "drops": [
-      { "itemId": "orc-hide", "chance": 0.8, "min": 1, "max": 2 },
-      { "itemId": "glow-crystal", "chance": 0.3, "min": 1, "max": 2 },
-      { "itemId": "ruby-ring", "chance": 0.08 },
-      { "itemId": "iron-sword", "chance": 0.1 },
-      { "itemId": "iron-armor", "chance": 0.1 }
-    ]
+    "drops": []
   }
 ]

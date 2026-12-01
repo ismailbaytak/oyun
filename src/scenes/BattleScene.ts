@@ -10,10 +10,10 @@ import { addBackground } from '../gfx/backgrounds';
 import { FONT_TITLE } from '../theme';
 import { chooseAiAction, chooseAutoAction } from '../battle/ai';
 import { AutoButton } from '../ui/AutoButton';
-import { createUnit, getCharacter, getItem, getMap, getMaps, getStageCount, getStageWaves, rollDrops, rollExpFruits } from '../data';
-import { addItems, getStageProgress, loadSave, recordClear, recordStageClear } from '../save';
 import { FIRST_CLEAR_BONUS } from '../leveling';
 import { getLevelState } from '../progression';
+import { createUnit, getCharacter, getItem, getMap, getMaps, getStageCount, getStageWaves, rollDrops, rollExpFruits, rollGold, rollItemDrops } from '../data';
+import { addGold, addItems, getStageProgress, loadSave, recordClear, recordStageClear } from '../save';
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
 
 interface UnitView {
@@ -565,6 +565,8 @@ export class BattleScene extends Phaser.Scene {
       ]);
       items.push([stageCount > 1 ? 'Bölüm Seç' : 'Harita Seç', pickStage]);
       items.push(['Takım Seç', () => this.scene.start('Select', { team: this.teamIds })]);
+      items.push(['Ana Menü', () => this.scene.start('Menu')])
+
 
       const gap = 230;
       const startX = 640 - ((items.length - 1) * gap) / 2;
@@ -601,21 +603,36 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Bölüm tamamlandı: ödülleri hesapla (ilk tamamlamada bonus), kaydet ve ilerlemeyi aç
+    // Bölüm tamamlandı: ödülleri hesapla (ilk tamamlamada bonus), kaydet ve ilerlemeyi aç
     const first = this.stage > getStageProgress(map.id);
+    const bonus = first ? FIRST_CLEAR_BONUS : 1;
+
     const drops = { ...rollDrops(map) };
-    const fruits = rollExpFruits(map, this.stage, first ? FIRST_CLEAR_BONUS : 1);
-    for (const [id, n] of Object.entries(fruits)) drops[id] = (drops[id] ?? 0) + n;
+    for (const part of [rollExpFruits(map, this.stage, bonus), rollItemDrops(map, this.stage)]) {
+      for (const [id, n] of Object.entries(part)) drops[id] = (drops[id] ?? 0) + n;
+    }
+    const gold = rollGold(map, this.stage, bonus);
 
     addItems(drops);
+    if (gold > 0) addGold(gold);
     recordClear(map.id);
     recordStageClear(map.id, this.stage);
 
     this.info.setText(`BÖLÜM ${this.stage} TAMAMLANDI!`);
     sfx('victory');
 
-    const lines = Object.entries(drops).map(([id, n]) => `${getItem(id)?.name ?? id} x${n}`);
-    const header =
-      first && map.exp ? `İlk tamamlama bonusu (x${FIRST_CLEAR_BONUS})! Kazanılanlar:` : 'Kazanılanlar:';
+    const lines = Object.entries(drops).map(([id, n]) => {
+      const item = getItem(id);
+      const label =
+        item?.itemLevel !== undefined ? `${item.name} (Sv ${item.itemLevel})` : (item?.name ?? id);
+      return `${label} x${n}`;
+    });
+    if (gold > 0) lines.unshift(`Altın: +${gold.toLocaleString('tr-TR')}`);
+
+    const bonusApplied = first && (map.exp || map.gold);
+    const header = bonusApplied
+      ? `İlk tamamlama bonusu (x${FIRST_CLEAR_BONUS})! Kazanılanlar:`
+      : 'Kazanılanlar:';
     const rewardLines = lines.length > 0 ? [header, ...lines] : ['Bu seferlik eşya düşmedi.'];
     if (first && hasNext) rewardLines.push('', `Bölüm ${this.stage + 1} açıldı!`);
 
@@ -629,5 +646,6 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     addButtons(hasNext);
+
   }
 }

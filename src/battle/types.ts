@@ -102,6 +102,7 @@ export interface ItemDef {
   slot?: EquipSlot; // sadece ekipmanlarda
   bonus?: StatBonus;
   exp?: number;
+  itemLevel?: number;
 }
 
 export interface DropDef {
@@ -117,6 +118,13 @@ export interface StageTemplate {
   waves: string[][]; // her dalga: düşman karakter id'leri (en fazla 3)
 }
 
+export interface ItemDropConfig {
+  chances: number[]; // her biri ayrı bir "eşya düşer mi" zarı, örn. [0.3, 0.08]
+  milestoneBonus?: number; // 10'un katı bölümlerde ilk zara eklenen şans
+  lookAhead: number; // bölüm numarasından en fazla kaç seviye yüksek eşya düşebilir
+  lookBehind: number; // en fazla kaç seviye düşük eşya düşebilir
+}
+
 export interface MapDef {
   id: string;
   name: string;
@@ -127,6 +135,9 @@ export interface MapDef {
   stages?: StageTemplate[]; // bölüm aralıklarına göre düşman şablonları
   waves?: string[][]; // tek bölümlü (eski tip) haritalar için
   exp?: { base: number; exponent: number }; // bölüm n tecrübe bütçesi = base × n^exponent
+  gold?: { base: number; exponent: number }; // bölüm n altını = base × n^exponent
+  itemDrops?: ItemDropConfig; // bölüme göre seviyeli ekipman düşmesi
+  unlock?: { mapId: string; stage: number }; // bu haritanın açılma şartı
   drops: DropDef[]; // her bölüm sonunda ayrıca çalışan sabit düşme tablosu
 }
 export type StatBonus = Partial<Record<'maxHp' | 'atk' | 'def' | 'spd', number>>;

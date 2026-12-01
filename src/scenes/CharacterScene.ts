@@ -1,44 +1,41 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio';
+import { getCharacter, getItem, getPlayableCharacters } from '../data';
 import {
-  getCharacter,
-  getItem,
-  getItems,
-  getPlayableCharacters,
-} from '../data';
-import {
-  MAX_LEVEL,
+  GOLD_MAX_PLUS,
+  MAX_PLUS,
   RARITY_COLORS,
   RARITY_LABELS,
   SLOTS,
   SLOT_LABELS,
   bonusAtLevel,
-  canAfford,
   equip,
   findOwner,
   formatBonus,
   getLoadoutBonus,
   unequip,
   upgrade,
-  upgradeCost,
+  upgradeGoldCost,
 } from '../equipment';
-import { loadSave } from '../save';
-import { createButton } from '../ui/button';
-import { sfx } from '../audio';
 import { addPortrait } from '../gfx/portrait';
-import { COLORS } from '../theme';
-import { addPanel, addTitle } from '../ui/panel';
 import { statsAtLevel } from '../leveling';
 import { getLevelState } from '../progression';
+import { loadSave } from '../save';
 import type { SaveData } from '../save';
+import { COLORS, TEXT } from '../theme';
+import { createButton } from '../ui/button';
+import { addGoldBadge } from '../ui/gold';
+import { addPanel, addTitle } from '../ui/panel';
 import type { EquipSlot } from '../battle/types';
 
-
 const MAX_LIST = 8;
+const fmt = (n: number) => n.toLocaleString('tr-TR');
 
 export class CharacterScene extends Phaser.Scene {
   private charId = '';
   private slot: EquipSlot = 'weapon';
   private selectedUid: string | null = null;
+  private listPage = 0;
   private message = '';
   private dynamic: Phaser.GameObjects.GameObject[] = [];
 
@@ -53,6 +50,7 @@ export class CharacterScene extends Phaser.Scene {
   create() {
     this.slot = 'weapon';
     this.selectedUid = loadSave().loadouts[this.charId]?.weapon ?? null;
+    this.listPage = 0;
     this.message = '';
     this.dynamic = [];
 
@@ -64,7 +62,6 @@ export class CharacterScene extends Phaser.Scene {
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
 
     this.render();
-    sfx('equip');
   }
 
   private track<T extends Phaser.GameObjects.GameObject>(obj: T): T {
@@ -84,9 +81,10 @@ export class CharacterScene extends Phaser.Scene {
     this.drawList(save);
     this.drawDetail(save);
 
+    addGoldBadge(this, 1090, 36, save.gold).forEach((o) => this.track(o));
     this.track(
       this.add
-        .text(640, 632, this.message, { fontSize: '18px', color: '#9bf6ff' })
+        .text(640, 632, this.message, { fontSize: '18px', color: TEXT.info })
         .setOrigin(0.5),
     );
   }
@@ -110,21 +108,28 @@ export class CharacterScene extends Phaser.Scene {
       bg.on('pointerdown', () => {
         this.charId = def.id;
         this.selectedUid = this.equippedUid(save, def.id);
+        this.listPage = 0;
         this.message = '';
         this.render();
       });
 
- 
       this.track(addPortrait(this, def, x - 76, y, 32));
       this.track(
+        this.add.text(x - 60, y, def.name, { fontSize: '17px', color: '#ffffff' }).setOrigin(0, 0.5),
+      );
+      this.track(
         this.add
-          .text(x - 60, y, def.name, { fontSize: '18px', color: '#ffffff' })
-          .setOrigin(0, 0.5),
+          .text(x + 82, y, `Sv ${getLevelState(save, def.id).level}`, {
+            fontSize: '14px',
+            fontStyle: '700',
+            color: TEXT.accent,
+          })
+          .setOrigin(1, 0.5),
       );
     });
   }
 
-   private drawStats(save: SaveData) {
+  private drawStats(save: SaveData) {
     const def = getCharacter(this.charId);
     if (!def) return;
     const level = getLevelState(save, this.charId).level;
@@ -169,6 +174,7 @@ export class CharacterScene extends Phaser.Scene {
       bg.on('pointerdown', () => {
         this.slot = slot;
         this.selectedUid = this.equippedUid(save, this.charId, slot);
+        this.listPage = 0;
         this.message = '';
         this.render();
       });
@@ -193,14 +199,57 @@ export class CharacterScene extends Phaser.Scene {
       }),
     );
 
-    const order = new Map(getItems().map((it, i) => [it.id, i] as const));
+    // En yüksek eşya seviyesi ve + seviyesi üstte
     const list = save.equipment
       .filter((e) => getItem(e.itemId)?.slot === this.slot)
-      .sort((a, b) => (order.get(a.itemId) ?? 0) - (order.get(b.itemId) ?? 0) || b.level - a.level);
+      .sort(
+        (a, b) =>
+          (getItem(b.itemId)?.itemLevel ?? 0) - (getItem(a.itemId)?.itemLevel ?? 0) ||
+          b.level - a.level,
+      );
+
+    const pages = Math.max(1, Math.ceil(list.length / MAX_LIST));
+    this.listPage = Math.min(this.listPage, pages - 1);
+
+    if (pages > 1) {
+      this.track(
+        createButton(
+          this,
+          700,
+          252,
+          '<',
+          () => {
+            this.listPage = Math.max(0, this.listPage - 1);
+            this.render();
+          },
+          18,
+          40,
+        ),
+      );
+      this.track(
+        this.add
+          .text(745, 252, `${this.listPage + 1}/${pages}`, { fontSize: '16px', color: TEXT.muted })
+          .setOrigin(0.5),
+      );
+      this.track(
+        createButton(
+          this,
+          790,
+          252,
+          '>',
+          () => {
+            this.listPage = Math.min(pages - 1, this.listPage + 1);
+            this.render();
+          },
+          18,
+          40,
+        ),
+      );
+    }
 
     if (list.length === 0) {
       this.track(
-        this.add.text(440, 290, 'Bu yuva için eşyan yok.\nHaritalarda farm yaparak kazan.', {
+        this.add.text(440, 290, 'Bu yuva için eşyan yok.\nTaş Mağara bölümlerinden kazan.', {
           fontSize: '16px',
           color: '#aaaaaa',
           lineSpacing: 6,
@@ -209,11 +258,15 @@ export class CharacterScene extends Phaser.Scene {
       return;
     }
 
-    list.slice(0, MAX_LIST).forEach((inst, i) => {
+    const charLevel = getLevelState(save, this.charId).level;
+    const visible = list.slice(this.listPage * MAX_LIST, (this.listPage + 1) * MAX_LIST);
+
+    visible.forEach((inst, i) => {
       const item = getItem(inst.itemId);
       if (!item) return;
       const y = 305 + i * 38;
       const selected = inst.uid === this.selectedUid;
+      const reqOk = item.itemLevel === undefined || charLevel >= item.itemLevel;
 
       const bg = this.track(
         this.add
@@ -235,6 +288,17 @@ export class CharacterScene extends Phaser.Scene {
           })
           .setOrigin(0, 0.5),
       );
+      if (item.itemLevel !== undefined) {
+        this.track(
+          this.add
+            .text(716, y, `Sv ${item.itemLevel}`, {
+              fontSize: '14px',
+              fontStyle: '700',
+              color: reqOk ? TEXT.muted : TEXT.bad,
+            })
+            .setOrigin(1, 0.5),
+        );
+      }
 
       const owner = findOwner(save, inst.uid);
       if (owner) {
@@ -246,15 +310,6 @@ export class CharacterScene extends Phaser.Scene {
         );
       }
     });
-
-    if (list.length > MAX_LIST) {
-      this.track(
-        this.add.text(440, 305 + MAX_LIST * 38, `+${list.length - MAX_LIST} eşya daha`, {
-          fontSize: '14px',
-          color: '#888888',
-        }),
-      );
-    }
   }
 
   private drawDetail(save: SaveData) {
@@ -272,47 +327,72 @@ export class CharacterScene extends Phaser.Scene {
     }
 
     const rarity = item.rarity ?? 'common';
+    const plus = inst.level;
+    const charLevel = getLevelState(save, this.charId).level;
+
     this.track(
-      this.add.text(880, 250, `${item.name} +${inst.level}`, {
+      this.add.text(880, 250, `${item.name} +${plus}`, {
         fontSize: '24px',
         color: RARITY_COLORS[rarity],
       }),
     );
 
     const next =
-      inst.level < MAX_LEVEL
-        ? `Sonraki seviye: ${formatBonus(bonusAtLevel(item, inst.level + 1))}`
-        : 'En yüksek seviyede';
+      plus < MAX_PLUS
+        ? `+${plus + 1}: ${formatBonus(bonusAtLevel(item, plus + 1))}`
+        : `En yüksek seviyede (+${MAX_PLUS})`;
     this.track(
       this.add.text(
         880,
         286,
         [
-          `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]} | Seviye ${inst.level}/${MAX_LEVEL}`,
-          `Şu an: ${formatBonus(bonusAtLevel(item, inst.level))}`,
+          `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]} | Eşya Sv ${item.itemLevel ?? '-'}`,
+          `Şu an: ${formatBonus(bonusAtLevel(item, plus))}`,
           next,
-          item.description,
         ],
         { fontSize: '16px', color: '#cccccc', lineSpacing: 6, wordWrap: { width: 340 } },
       ),
     );
 
-    const cost = upgradeCost(item, inst.level);
-    if (cost) {
+    // Karakter seviyesi şartı
+    if (item.itemLevel !== undefined) {
+      const ok = charLevel >= item.itemLevel;
+      const who = getCharacter(this.charId)?.name ?? '';
       this.track(
-        this.add.text(880, 462, 'Geliştirme maliyeti:', { fontSize: '16px', color: '#aaaaaa' }),
+        this.add.text(
+          880,
+          404,
+          `Gerekli seviye: ${item.itemLevel}  (${who} Sv ${charLevel})`,
+          { fontSize: '16px', color: ok ? TEXT.good : TEXT.bad, wordWrap: { width: 340 } },
+        ),
       );
-      cost.forEach((c, j) => {
-        const owned = save.inventory[c.itemId] ?? 0;
-        this.track(
-          this.add.text(
-            880,
-            488 + j * 24,
-            `${getItem(c.itemId)?.name ?? c.itemId}: ${owned}/${c.count}`,
-            { fontSize: '16px', color: owned >= c.count ? '#57cc99' : '#ff6b6b' },
-          ),
-        );
-      });
+    }
+
+    // Geliştirme bilgisi: altınla +4'e kadar
+    const cost = upgradeGoldCost(item, plus);
+    if (plus >= MAX_PLUS) {
+      this.track(
+        this.add.text(880, 446, 'Geliştirme tamamlandı', { fontSize: '16px', color: TEXT.good }),
+      );
+    } else if (cost === null) {
+      this.track(
+        this.add.text(
+          880,
+          446,
+          `+${GOLD_MAX_PLUS} sonrası için özel + basma malzemesi gerekir (yakında)`,
+          { fontSize: '16px', color: TEXT.info, wordWrap: { width: 340 } },
+        ),
+      );
+    } else {
+      this.track(
+        this.add.text(880, 446, 'Geliştirme maliyeti:', { fontSize: '16px', color: '#aaaaaa' }),
+      );
+      this.track(
+        this.add.text(880, 472, `Altın: ${fmt(save.gold)} / ${fmt(cost)}`, {
+          fontSize: '16px',
+          color: save.gold >= cost ? TEXT.good : TEXT.bad,
+        }),
+      );
     }
 
     const owner = findOwner(save, inst.uid);
@@ -328,12 +408,11 @@ export class CharacterScene extends Phaser.Scene {
           if (mine) {
             unequip(this.charId, slot);
             this.message = `${item.name} çıkarıldı`;
+            sfx('equip');
           } else {
-            equip(this.charId, inst.uid);
-            const from = owner ? getCharacter(owner)?.name : undefined;
-            this.message = from
-              ? `${item.name}, ${from} üzerinden alınıp takıldı`
-              : `${item.name} takıldı`;
+            const result = equip(this.charId, inst.uid);
+            this.message = result.message;
+            sfx(result.ok ? 'equip' : 'error');
           }
           this.render();
         },
@@ -341,21 +420,21 @@ export class CharacterScene extends Phaser.Scene {
       ),
     );
 
-    const affordable = cost ? canAfford(save, cost) : false;
+    const canUpgrade = cost !== null && save.gold >= cost;
     this.track(
       createButton(
         this,
         1130,
         572,
-        cost ? 'Geliştir' : 'Maks. seviye',
+        plus >= MAX_PLUS ? 'Maks. seviye' : 'Geliştir',
         () => {
           const result = upgrade(inst.uid);
-          sfx(result.ok ? 'upgrade' : 'error');
           this.message = result.message;
+          sfx(result.ok ? 'upgrade' : 'error');
           this.render();
         },
         20,
-      ).setAlpha(cost && affordable ? 1 : 0.4),
+      ).setAlpha(canUpgrade ? 1 : 0.4),
     );
   }
 }

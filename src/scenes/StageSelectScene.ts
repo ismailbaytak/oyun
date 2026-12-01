@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
-import { getCharacter, getMap, getStageCount, getStageWaves } from '../data';
+import { getCharacter, getItemDropInfo, getMap, getStageCount, getStageWaves } from '../data';
 import { FIRST_CLEAR_BONUS } from '../leveling';
 import { getLevelState } from '../progression';
 import { getStageProgress, loadSave } from '../save';
@@ -11,15 +11,19 @@ import { addPanel, addTitle } from '../ui/panel';
 import type { MapDef } from '../battle/types';
 
 const COLS = 10;
+const ROWS = 3;
+const PER_PAGE = COLS * ROWS;
 const CELL_W = 100;
 const CELL_H = 88;
 const GAP = 12;
 const LOCKED_TEXT = '#5c5f8a';
+const fmt = (n: number) => n.toLocaleString('tr-TR');
 
 export class StageSelectScene extends Phaser.Scene {
   private team: string[] = [];
   private mapId = '';
   private selected = 1;
+  private page = 0;
   private message = '';
   private dynamic: Phaser.GameObjects.GameObject[] = [];
 
@@ -47,8 +51,9 @@ export class StageSelectScene extends Phaser.Scene {
     addPanel(this, 640, 565, 1180, 150);
     createButton(this, 120, 676, 'Geri', () => this.scene.start('MapSelect', { team: this.team }), 20);
 
-    // Varsayılan seçim: sıradaki açık bölüm
+    // Varsayılan seçim: sıradaki açık bölüm (ve onun sayfası)
     this.selected = Math.min(getStageProgress(map.id) + 1, getStageCount(map));
+    this.page = Math.floor((this.selected - 1) / PER_PAGE);
     this.render(map);
   }
 
@@ -63,6 +68,9 @@ export class StageSelectScene extends Phaser.Scene {
 
     const count = getStageCount(map);
     const progress = getStageProgress(map.id);
+    const pages = Math.ceil(count / PER_PAGE);
+    const first = this.page * PER_PAGE + 1;
+    const last = Math.min(count, first + PER_PAGE - 1);
 
     this.track(
       this.add
@@ -71,18 +79,53 @@ export class StageSelectScene extends Phaser.Scene {
     );
 
     const startX = (1280 - (COLS * CELL_W + (COLS - 1) * GAP)) / 2 + CELL_W / 2;
-    for (let n = 1; n <= count; n++) {
-      const x = startX + ((n - 1) % COLS) * (CELL_W + GAP);
-      const y = 170 + Math.floor((n - 1) / COLS) * (CELL_H + GAP);
+    for (let n = first; n <= last; n++) {
+      const idx = n - first;
+      const x = startX + (idx % COLS) * (CELL_W + GAP);
+      const y = 170 + Math.floor(idx / COLS) * (CELL_H + GAP);
       this.drawCell(map, n, x, y, progress);
+    }
+
+    if (pages > 1) {
+      this.track(
+        createButton(
+          this,
+          540,
+          440,
+          '<',
+          () => {
+            this.page = Math.max(0, this.page - 1);
+            this.render(map);
+          },
+          20,
+          50,
+        ),
+      );
+      this.track(
+        this.add
+          .text(640, 440, `Bölüm ${first}-${last}`, { fontSize: '17px', color: TEXT.muted })
+          .setOrigin(0.5),
+      );
+      this.track(
+        createButton(
+          this,
+          740,
+          440,
+          '>',
+          () => {
+            this.page = Math.min(pages - 1, this.page + 1);
+            this.render(map);
+          },
+          20,
+          50,
+        ),
+      );
     }
 
     this.drawInfo(map, progress);
 
     this.track(
-      this.add
-        .text(640, 648, this.message, { fontSize: '18px', color: TEXT.bad })
-        .setOrigin(0.5),
+      this.add.text(640, 648, this.message, { fontSize: '18px', color: TEXT.bad }).setOrigin(0.5),
     );
   }
 
@@ -136,7 +179,8 @@ export class StageSelectScene extends Phaser.Scene {
   private drawInfo(map: MapDef, progress: number) {
     const n = this.selected;
     const waves = getStageWaves(map, n);
-    const first = n > progress;
+    const firstClear = n > progress;
+    const bonus = firstClear ? FIRST_CLEAR_BONUS : 1;
 
     const enemyNames = [...new Set(waves.flat())]
       .map((id) => getCharacter(id)?.name ?? id)
@@ -147,9 +191,21 @@ export class StageSelectScene extends Phaser.Scene {
     const avg = levels.length > 0 ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 1;
     const behind = avg < n - 2;
 
-    const estimate = map.exp
-      ? Math.round(map.exp.base * Math.pow(n, map.exp.exponent) * (first ? FIRST_CLEAR_BONUS : 1))
-      : 0;
+    // Tahmini ödüller
+    const parts: string[] = [];
+    if (map.exp) {
+      parts.push(`~${fmt(Math.round(map.exp.base * Math.pow(n, map.exp.exponent) * bonus))} EXP`);
+    }
+    if (map.gold) {
+      parts.push(`~${fmt(Math.round(map.gold.base * Math.pow(n, map.gold.exponent) * bonus))} altın`);
+    }
+    const itemInfo = getItemDropInfo(map, n);
+    if (itemInfo) {
+      parts.push(
+        `eşya şansı %${Math.round(itemInfo.chance * 100)} (Sv ${itemInfo.minLevel}-${itemInfo.maxLevel})`,
+      );
+    }
+    const bonusNote = firstClear && (map.exp || map.gold) ? '  (ilk tamamlama bonusu dahil)' : '';
 
     this.track(
       this.add.text(90, 498, `Bölüm ${n}${n % 10 === 0 ? '  (Kilometre taşı)' : ''}`, {
@@ -170,14 +226,13 @@ export class StageSelectScene extends Phaser.Scene {
     this.track(
       this.add.text(90, 562, `Düşmanlar: ${enemyNames}`, { fontSize: '16px', color: TEXT.muted }),
     );
-    if (estimate > 0) {
+    if (parts.length > 0) {
       this.track(
-        this.add.text(
-          90,
-          588,
-          `Tahmini tecrübe ödülü: ~${estimate.toLocaleString('tr-TR')} EXP${first ? '  (ilk tamamlama bonusu dahil)' : ''}`,
-          { fontSize: '16px', color: TEXT.accent },
-        ),
+        this.add.text(90, 588, `Tahmini ödül: ${parts.join('  |  ')}${bonusNote}`, {
+          fontSize: '16px',
+          color: TEXT.accent,
+          wordWrap: { width: 820 },
+        }),
       );
     }
     if (behind) {

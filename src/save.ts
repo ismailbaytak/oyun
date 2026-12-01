@@ -6,6 +6,15 @@ const KEY = 'oyun-save-v1';
 const EXPORT_FORMAT = 'oyun-save';
 const SLOT_KEYS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 let uidSeq = 0;
+// Eski (seviyesiz) eşya kimlikleri -> yeni seviyeli karşılıkları
+const LEGACY_ITEM_IDS: Record<string, string> = {
+  'rusty-sword': 'weapon-1',
+  'iron-sword': 'weapon-10',
+  'leather-armor': 'armor-1',
+  'iron-armor': 'armor-10',
+  'wind-charm': 'accessory-1',
+  'ruby-ring': 'accessory-20',
+};
 
 export interface EquipInstance {
   uid: string;
@@ -27,6 +36,7 @@ export interface LevelState {
 
 export interface SaveData {
   inventory: Record<string, number>; // malzemeler ve meyveler
+  gold: number;
   equipment: EquipInstance[]; // sahip olunan ekipman parçaları
   loadouts: Record<string, Loadout>; // karakter id -> yuva -> ekipman uid
   levels: Record<string, LevelState>; // karakter id -> seviye durumu
@@ -38,6 +48,7 @@ export interface SaveData {
 
 const empty = (): SaveData => ({
   inventory: {},
+  gold: 0,
   equipment: [],
   loadouts: {},
   levels: {},
@@ -51,13 +62,24 @@ function newUid(itemId: string): string {
   return `${itemId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}-${uidSeq++}`;
 }
 
-// Eski kayıtlarda envantere sayı olarak yazılmış ekipmanları parçalara çevirir
+// Eski kayıtları yeni sisteme taşır: eski ekipman kimliklerini seviyeli eşyalara çevirir
+// ve envantere sayı olarak yazılmış ekipmanları parçalara dönüştürür
 function migrate(save: SaveData): boolean {
   let changed = false;
+
+  for (const inst of save.equipment) {
+    const next = LEGACY_ITEM_IDS[inst.itemId];
+    if (next) {
+      inst.itemId = next;
+      changed = true;
+    }
+  }
+
   for (const [id, n] of Object.entries(save.inventory)) {
-    if (getItem(id)?.type !== 'equipment') continue;
+    const itemId = LEGACY_ITEM_IDS[id] ?? id;
+    if (getItem(itemId)?.type !== 'equipment') continue;
     for (let i = 0; i < n; i++) {
-      save.equipment.push({ uid: newUid(id), itemId: id, level: 0 });
+      save.equipment.push({ uid: newUid(itemId), itemId, level: 0 });
     }
     delete save.inventory[id];
     changed = true;
@@ -97,6 +119,13 @@ export function addItems(drops: Record<string, number>) {
       save.inventory[id] = (save.inventory[id] ?? 0) + n;
     }
   }
+  writeSave(save);
+}
+
+export function addGold(amount: number) {
+  if (amount <= 0) return;
+  const save = loadSave();
+  save.gold += amount;
   writeSave(save);
 }
 
@@ -172,7 +201,10 @@ export function parseSave(text: string): SaveData | null {
   if (!isRecord(payload)) return null;
 
   const save = empty();
-
+  const gold = payload.gold;
+  if (typeof gold === 'number' && Number.isFinite(gold) && gold > 0) {
+    save.gold = Math.floor(gold);
+  }
   const inventory = payload.inventory;
   if (isRecord(inventory)) {
     for (const [id, n] of Object.entries(inventory)) {
@@ -185,8 +217,9 @@ export function parseSave(text: string): SaveData | null {
     const seen = new Set<string>();
     for (const e of equipment) {
       if (!isRecord(e)) continue;
-      const { uid, itemId, level } = e;
-      if (typeof uid !== 'string' || typeof itemId !== 'string') continue;
+      const { uid, itemId: rawId, level } = e;
+      if (typeof uid !== 'string' || typeof rawId !== 'string') continue;
+      const itemId = LEGACY_ITEM_IDS[rawId] ?? rawId;
       if (seen.has(uid) || !getItem(itemId)) continue;
       if (typeof level !== 'number' || !Number.isInteger(level) || level < 0 || level > 99) continue;
       seen.add(uid);
