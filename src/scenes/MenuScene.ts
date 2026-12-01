@@ -38,14 +38,15 @@ export class MenuScene extends Phaser.Scene {
     createButton(
       this,
       640,
-      425,
+      405,
       'Başla',
       () => this.scene.start('Select', { team: loadSave().lastTeam }),
       32,
     );
-    createButton(this, 640, 500, 'Karakterler', () => this.scene.start('Character'), 26);
-    createButton(this, 640, 570, 'Envanter', () => this.scene.start('Inventory'), 26);
-    createButton(this, 640, 640, 'Ayarlar', () => this.scene.start('Settings'), 26);
+    createButton(this, 640, 475, 'Karakterler', () => this.scene.start('Character'), 26);
+    createButton(this, 640, 540, 'Seviye Atlat', () => this.scene.start('Level'), 26);
+    createButton(this, 640, 605, 'Envanter', () => this.scene.start('Inventory'), 26);
+    createButton(this, 640, 670, 'Ayarlar', () => this.scene.start('Settings'), 26);
   }
 
   // Yavaşça dönen rün amblemi

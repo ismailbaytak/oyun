@@ -69,7 +69,11 @@ export class InventoryScene extends Phaser.Scene {
     rows.slice(0, MAX_ROWS).forEach((row, i) => {
       const y = 178 + i * 34;
       const type =
-        row.item.type === 'equipment' ? (SLOT_LABELS[row.item.slot ?? ''] ?? 'Ekipman') : 'Malzeme';
+        row.item.type === 'equipment'
+          ? (SLOT_LABELS[row.item.slot ?? ''] ?? 'Ekipman')
+          : row.item.type === 'fruit'
+            ? 'Meyve'
+            : 'Malzeme';
 
       this.add.text(100, y, row.label, {
         fontSize: '20px',

@@ -47,6 +47,7 @@ export interface ActiveStatus {
 
 export interface Unit {
   id: string;
+  level: number;
   characterId: string;
   name: string;
   team: Team;
@@ -88,7 +89,7 @@ export interface TurnStart {
   died: boolean; // zehirden öldü mü
   stunned: boolean; // sersemlemiş, sırasını kaybediyor
 }
-export type ItemType = 'equipment' | 'material';
+export type ItemType = 'equipment' | 'material' | 'fruit';
 export type EquipSlot = 'weapon' | 'armor' | 'accessory';
 export type Rarity = 'common' | 'rare' | 'epic';
 
@@ -100,6 +101,7 @@ export interface ItemDef {
   description: string;
   slot?: EquipSlot; // sadece ekipmanlarda
   bonus?: StatBonus;
+  exp?: number;
 }
 
 export interface DropDef {
@@ -109,13 +111,23 @@ export interface DropDef {
   max?: number; // varsayılan min
 }
 
+export interface StageTemplate {
+  from: number; // bu şablonun geçerli olduğu ilk bölüm
+  to: number; // son bölüm
+  waves: string[][]; // her dalga: düşman karakter id'leri (en fazla 3)
+}
+
 export interface MapDef {
   id: string;
   name: string;
   description: string;
-  waves: string[][]; // her dalga: düşman karakter id'leri (en fazla 3)
-  drops: DropDef[];
-  background?: string;
+  background?: string; // 'forest' | 'cave' | 'fortress' | 'plains'
+  enabled?: boolean; // false: kilitli ("Yakında") gösterilir
+  stageCount?: number; // birden çok bölümü olan haritalar için
+  stages?: StageTemplate[]; // bölüm aralıklarına göre düşman şablonları
+  waves?: string[][]; // tek bölümlü (eski tip) haritalar için
+  exp?: { base: number; exponent: number }; // bölüm n tecrübe bütçesi = base × n^exponent
+  drops: DropDef[]; // her bölüm sonunda ayrıca çalışan sabit düşme tablosu
 }
 export type StatBonus = Partial<Record<'maxHp' | 'atk' | 'def' | 'spd', number>>;
 

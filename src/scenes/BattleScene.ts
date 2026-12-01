@@ -2,16 +2,18 @@ import Phaser from 'phaser';
 import { Battle } from '../battle/Battle';
 //import { chooseAiAction } from '../battle/ai';
 import { STATUS_LABELS } from '../battle/status';
-import { createUnit, getCharacter, getItem, getMap, getMaps, rollDrops } from '../data';
 import { sfx, statusSfx } from '../audio';
 import { getLoadoutBonus } from '../equipment';
-import { addItems, recordClear } from '../save';
 import { UnitSprite } from '../gfx/UnitSprite';
 import { createButton } from '../ui/button';
 import { addBackground } from '../gfx/backgrounds';
 import { FONT_TITLE } from '../theme';
 import { chooseAiAction, chooseAutoAction } from '../battle/ai';
 import { AutoButton } from '../ui/AutoButton';
+import { createUnit, getCharacter, getItem, getMap, getMaps, getStageCount, getStageWaves, rollDrops, rollExpFruits } from '../data';
+import { addItems, getStageProgress, loadSave, recordClear, recordStageClear } from '../save';
+import { FIRST_CLEAR_BONUS } from '../leveling';
+import { getLevelState } from '../progression';
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
 
 interface UnitView {
@@ -45,6 +47,7 @@ export class BattleScene extends Phaser.Scene {
   private teamIds: string[] = [];
   private mapId = '';
   private waveIndex = 0;
+  private stage = 1;
   private carryHp: Record<string, number> = {};
   private auto = false;
   private autoBtn!: AutoButton;
@@ -53,9 +56,16 @@ export class BattleScene extends Phaser.Scene {
     super('Battle');
   }
 
-  init(data?: { team?: string[]; mapId?: string; wave?: number; hp?: Record<string, number> }) {
+  init(data?: {
+    team?: string[];
+    mapId?: string;
+    stage?: number;
+    wave?: number;
+    hp?: Record<string, number>;
+  }) {
     this.teamIds = data?.team ?? ['knight', 'mage', 'healer'];
     this.mapId = data?.mapId ?? getMaps()[0].id;
+    this.stage = data?.stage ?? 1;
     this.waveIndex = data?.wave ?? 0;
     this.carryHp = data?.hp ?? {};
   }
@@ -73,21 +83,29 @@ export class BattleScene extends Phaser.Scene {
     this.add.rectangle(640, 0, 1280, 112, 0x000000, 0.4).setOrigin(0.5, 0);
     this.add.rectangle(640, 720, 1280, 110, 0x000000, 0.45).setOrigin(0.5, 1);
 
+    const waves = getStageWaves(map, this.stage);
+    if (waves.length === 0) throw new Error(`Bölüm tanımlı değil: ${map.id} / ${this.stage}`);
+    const save = loadSave();
+
     const playerUnits = this.teamIds.map((id, i) => {
-      const unit = createUnit(id, `p${i + 1}`, 'player', getLoadoutBonus(id));
+      const level = getLevelState(save, id).level;
+      const unit = createUnit(id, `p${i + 1}`, 'player', getLoadoutBonus(id), level);
       const carried = this.carryHp[unit.id];
       if (carried !== undefined) unit.hp = carried;
       return unit;
     });
-    const enemyUnits = map.waves[this.waveIndex].map((id, i) =>
-      createUnit(id, `e${i + 1}`, 'enemy'),
+    // Düşman seviyesi bölüm numarasına eşittir
+    const enemyUnits = waves[this.waveIndex].map((id, i) =>
+      createUnit(id, `e${i + 1}`, 'enemy', {}, this.stage),
     );
     this.battle = new Battle([...playerUnits, ...enemyUnits]);
 
-    this.add.text(20, 14, `${map.name} - Dalga ${this.waveIndex + 1}/${map.waves.length}`, {
-      fontSize: '16px',
-      color: '#aaaaaa',
-    });
+    this.add.text(
+      20,
+      14,
+      `${map.name} - Bölüm ${this.stage} - Dalga ${this.waveIndex + 1}/${waves.length}`,
+      { fontSize: '16px', color: '#aaaaaa' },
+    );
     this.info = this.add
       .text(640, 40, '', {
         fontFamily: FONT_TITLE,
@@ -163,7 +181,7 @@ export class BattleScene extends Phaser.Scene {
           .setOrigin(team === 'player' ? 1 : 0, 0.5);
 
         this.add
-          .text(x, y - 62, unit.name, { fontSize: '18px', color: '#ffffff' })
+          .text(x, y - 62, `Sv.${unit.level} ${unit.name}`, { fontSize: '16px', color: '#ffffff' })
           .setOrigin(0.5);
         this.add.rectangle(x, y + 62, BOX, 10, 0x333333);
         const hpBar = this.add
@@ -524,28 +542,44 @@ export class BattleScene extends Phaser.Scene {
   private showResult(playerWon: boolean) {
     this.orderText.setText('');
     const map = getMap(this.mapId) ?? getMaps()[0];
+    const waveCount = getStageWaves(map, this.stage).length;
+    const stageCount = getStageCount(map);
+    const hasNext = this.stage < stageCount;
 
-    const addButtons = () => {
-      createButton(this, 400, 676, 'Tekrar Farm', () =>
-        this.scene.restart({ team: this.teamIds, mapId: map.id }),
-      );
-      createButton(this, 640, 676, 'Harita Seç', () =>
-        this.scene.start('MapSelect', { team: this.teamIds }),
-      );
-      createButton(this, 880, 676, 'Takım Seç', () =>
-        this.scene.start('Select', { team: this.teamIds }),
-      );
+    const pickStage = () =>
+      stageCount > 1
+        ? this.scene.start('StageSelect', { team: this.teamIds, mapId: map.id })
+        : this.scene.start('MapSelect', { team: this.teamIds });
+
+    const addButtons = (withNext: boolean) => {
+      const items: [string, () => void][] = [];
+      if (withNext) {
+        items.push([
+          'Sonraki Bölüm',
+          () => this.scene.restart({ team: this.teamIds, mapId: map.id, stage: this.stage + 1 }),
+        ]);
+      }
+      items.push([
+        withNext ? 'Tekrar Farm' : 'Tekrar Dene',
+        () => this.scene.restart({ team: this.teamIds, mapId: map.id, stage: this.stage }),
+      ]);
+      items.push([stageCount > 1 ? 'Bölüm Seç' : 'Harita Seç', pickStage]);
+      items.push(['Takım Seç', () => this.scene.start('Select', { team: this.teamIds })]);
+
+      const gap = 230;
+      const startX = 640 - ((items.length - 1) * gap) / 2;
+      items.forEach(([label, action], i) => createButton(this, startX + i * gap, 676, label, action));
     };
 
     if (!playerWon) {
       this.info.setText('YENİLGİ...');
       sfx('defeat');
-      addButtons();
+      addButtons(false);
       return;
     }
 
-    // Harita bitmediyse sonraki dalgaya geç
-    if (this.waveIndex < map.waves.length - 1) {
+    // Bölüm bitmediyse sonraki dalgaya geç
+    if (this.waveIndex < waveCount - 1) {
       this.info.setText(`Dalga ${this.waveIndex + 1} temizlendi!`);
       sfx('buff');
       const hp: Record<string, number> = {};
@@ -555,28 +589,45 @@ export class BattleScene extends Phaser.Scene {
           hp[u.id] = u.hp > 0 ? Math.min(u.maxHp, u.hp + Math.round(u.maxHp * WAVE_HEAL)) : 0;
         });
       this.time.delayedCall(1200, () =>
-        this.scene.restart({ team: this.teamIds, mapId: map.id, wave: this.waveIndex + 1, hp }),
+        this.scene.restart({
+          team: this.teamIds,
+          mapId: map.id,
+          stage: this.stage,
+          wave: this.waveIndex + 1,
+          hp,
+        }),
       );
       return;
     }
 
-    // Harita tamamlandı: ödülleri ver ve kaydet
-    const drops = rollDrops(map);
+    // Bölüm tamamlandı: ödülleri hesapla (ilk tamamlamada bonus), kaydet ve ilerlemeyi aç
+    const first = this.stage > getStageProgress(map.id);
+    const drops = { ...rollDrops(map) };
+    const fruits = rollExpFruits(map, this.stage, first ? FIRST_CLEAR_BONUS : 1);
+    for (const [id, n] of Object.entries(fruits)) drops[id] = (drops[id] ?? 0) + n;
+
     addItems(drops);
     recordClear(map.id);
-    this.info.setText('HARİTA TAMAMLANDI!');
+    recordStageClear(map.id, this.stage);
+
+    this.info.setText(`BÖLÜM ${this.stage} TAMAMLANDI!`);
     sfx('victory');
 
     const lines = Object.entries(drops).map(([id, n]) => `${getItem(id)?.name ?? id} x${n}`);
+    const header =
+      first && map.exp ? `İlk tamamlama bonusu (x${FIRST_CLEAR_BONUS})! Kazanılanlar:` : 'Kazanılanlar:';
+    const rewardLines = lines.length > 0 ? [header, ...lines] : ['Bu seferlik eşya düşmedi.'];
+    if (first && hasNext) rewardLines.push('', `Bölüm ${this.stage + 1} açıldı!`);
+
     this.add
-      .text(
-        640,
-        340,
-        lines.length > 0 ? ['Kazanılan ödüller:', ...lines] : ['Bu seferlik eşya düşmedi.'],
-        { fontSize: '24px', color: '#ffd166', align: 'center', lineSpacing: 8 },
-      )
+      .text(640, 340, rewardLines, {
+        fontSize: '24px',
+        color: '#ffd166',
+        align: 'center',
+        lineSpacing: 8,
+      })
       .setOrigin(0.5);
 
-    addButtons();
+    addButtons(hasNext);
   }
 }

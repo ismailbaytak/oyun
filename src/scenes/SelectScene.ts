@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
 import { getCharacter, getPlayableCharacters, getSkill, toColorNumber } from '../data';
 import { createButton } from '../ui/button';
-import { setLastTeam } from '../save';
 import { addPortrait } from '../gfx/portrait';
 import { COLORS, FONT_TITLE, TEXT } from '../theme';
 import { addPanel } from '../ui/panel';
+import { loadSave, setLastTeam } from '../save';
+import type { SaveData } from '../save';
+import { statsAtLevel } from '../leveling';
+import { getLevelState } from '../progression';
 import type { UiButton } from '../ui/button';
 import type { CharacterDef } from '../battle/types';
 
@@ -21,6 +24,7 @@ export class SelectScene extends Phaser.Scene {
     private slotTexts: Phaser.GameObjects.Text[] = [];
     private title!: Phaser.GameObjects.Text;
     private detail!: Phaser.GameObjects.Text;
+    private saveData!: SaveData;
     //private startBtn!: Phaser.GameObjects.Text;
     private startBtn!: UiButton;
     private slotImages: (Phaser.GameObjects.Image | undefined)[] = [];
@@ -35,6 +39,7 @@ export class SelectScene extends Phaser.Scene {
     }
 
     create() {
+        this.saveData = loadSave();
         this.cards.clear();
         this.slotBoxes = [];
         this.slotTexts = [];
@@ -91,12 +96,21 @@ export class SelectScene extends Phaser.Scene {
                 fontSize: '18px',
                 color: '#ffffff',
             });
+            const level = getLevelState(this.saveData, def.id).level;
+            const st = statsAtLevel(def, level);
             this.add.text(
                 x - CARD_W / 2 + 12,
                 y + 8,
-                `HP ${def.maxHp}  ATK ${def.atk}\nDEF ${def.def}  SPD ${def.spd}`,
+                `HP ${st.maxHp}  ATK ${st.atk}\nDEF ${st.def}  SPD ${st.spd}`,
                 { fontSize: '14px', color: '#bbbbbb', lineSpacing: 4 },
             );
+            this.add
+                .text(x + CARD_W / 2 - 10, y - 30, `Sv ${level}`, {
+                    fontSize: '14px',
+                    fontStyle: '700',
+                    color: '#f2c46b',
+                })
+                .setOrigin(1, 0);
 
             this.cards.set(def.id, bg);
         });
@@ -175,8 +189,10 @@ export class SelectScene extends Phaser.Scene {
         }
 
         const crit = Math.round((def.crit ?? 0.1) * 100);
+        const level = getLevelState(this.saveData, def.id).level;
+        const st = statsAtLevel(def, level);
         const lines = [
-            `${def.name}   HP ${def.maxHp} | ATK ${def.atk} | DEF ${def.def} | SPD ${def.spd} | Kritik %${crit}`,
+            `${def.name}  Sv ${level}   HP ${st.maxHp} | ATK ${st.atk} | DEF ${st.def} | SPD ${st.spd} | Kritik %${crit}`,
         ];
         def.skills.forEach((id) => {
             const s = getSkill(id);

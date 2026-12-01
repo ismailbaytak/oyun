@@ -1,15 +1,17 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
-import { getCharacter, getItem, getMaps } from '../data';
+import { getCharacter, getItem, getMapEnemyIds, getMaps, getStageCount } from '../data';
 import { bgKey } from '../gfx/backgrounds';
-import { loadSave } from '../save';
+import { getStageProgress } from '../save';
 import { COLORS, FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
+import { drawLock } from '../ui/icons';
 import { addPanel, addTitle } from '../ui/panel';
 import type { MapDef } from '../battle/types';
 
 const CARD_W = 1040;
 const CARD_H = 128;
+const LOCKED_TEXT = '#7b7ea8';
 
 export class MapSelectScene extends Phaser.Scene {
   private team: string[] = [];
@@ -24,14 +26,14 @@ export class MapSelectScene extends Phaser.Scene {
 
   create() {
     addTitle(this, 'Harita Seç');
-
-    const save = loadSave();
-    getMaps().forEach((map, i) => this.buildCard(map, 140 + i * 144, save.clears[map.id] ?? 0));
-
+    getMaps().forEach((map, i) => this.buildCard(map, 140 + i * 144));
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Select', { team: this.team }), 20);
   }
 
-  private buildCard(map: MapDef, y: number, clears: number) {
+  private buildCard(map: MapDef, y: number) {
+    const enabled = map.enabled !== false;
+    const count = getStageCount(map);
+
     addPanel(this, 640, y, CARD_W, CARD_H);
     const left = 640 - CARD_W / 2;
 
@@ -39,48 +41,73 @@ export class MapSelectScene extends Phaser.Scene {
     const theme = map.background ?? 'plains';
     const key = this.textures.exists(bgKey(theme)) ? bgKey(theme) : bgKey('plains');
     const thumbX = left + 20 + 96;
-    this.add.image(thumbX, y, key).setDisplaySize(192, 108);
+    const thumb = this.add.image(thumbX, y, key).setDisplaySize(192, 108);
+    if (!enabled) thumb.setTint(0x30324a);
     this.add.rectangle(thumbX, y, 192, 108).setStrokeStyle(2, COLORS.border);
+    if (!enabled) {
+      const lock = this.add.graphics({ x: thumbX, y });
+      drawLock(lock, 0, 0, 0xcfd2ff);
+      lock.setScale(2.2);
+    }
 
     const textX = left + 240;
-    const enemyNames = [...new Set(map.waves.flat())]
-      .map((id) => getCharacter(id)?.name ?? id)
-      .join(', ');
-    const dropNames = map.drops.map((d) => getItem(d.itemId)?.name ?? d.itemId).join(', ');
-
     this.add.text(textX, y - 52, map.name, {
       fontFamily: FONT_TITLE,
       fontStyle: '700',
       fontSize: '24px',
-      color: TEXT.accent,
+      color: enabled ? TEXT.accent : LOCKED_TEXT,
     });
-    this.add.text(textX, y - 20, map.description, { fontSize: '16px', color: TEXT.muted });
+    this.add.text(textX, y - 20, map.description, {
+      fontSize: '16px',
+      color: enabled ? TEXT.muted : LOCKED_TEXT,
+      wordWrap: { width: 640 },
+    });
+
+    if (!enabled) {
+      this.add.text(textX, y + 14, 'Kilitli: ilerledikçe yeni haritalar açılacak', {
+        fontSize: '16px',
+        fontStyle: '700',
+        color: LOCKED_TEXT,
+      });
+      return;
+    }
+
+    const enemyNames = getMapEnemyIds(map)
+      .map((id) => getCharacter(id)?.name ?? id)
+      .join(', ');
+    const rewards: string[] = [];
+    if (map.exp) rewards.push('Tecrübe meyveleri');
+    rewards.push(...map.drops.map((d) => getItem(d.itemId)?.name ?? d.itemId));
+
     this.add.text(textX, y + 4, `Düşmanlar: ${enemyNames}`, {
       fontSize: '15px',
       color: TEXT.main,
       wordWrap: { width: 640 },
     });
-    this.add.text(textX, y + 28, `Olası ödüller: ${dropNames}`, {
+    this.add.text(textX, y + 28, `Ödüller: ${rewards.join(', ')}`, {
       fontSize: '15px',
       color: TEXT.accent,
       wordWrap: { width: 640 },
     });
 
-    this.add
-      .text(left + CARD_W - 24, y - 52, `${map.waves.length} dalga`, {
-        fontSize: '18px',
-        fontStyle: '700',
-        color: TEXT.info,
-      })
-      .setOrigin(1, 0);
-    this.add
-      .text(left + CARD_W - 24, y - 24, `Tamamlama: ${clears}`, {
-        fontSize: '15px',
-        color: TEXT.muted,
-      })
-      .setOrigin(1, 0);
+    if (count > 1) {
+      const progress = getStageProgress(map.id);
+      this.add
+        .text(left + CARD_W - 24, y - 52, `İlerleme: ${progress}/${count}`, {
+          fontSize: '18px',
+          fontStyle: '700',
+          color: TEXT.info,
+        })
+        .setOrigin(1, 0);
+      this.add
+        .text(left + CARD_W - 24, y - 24, `Önerilen seviye: 1-${count}`, {
+          fontSize: '15px',
+          color: TEXT.muted,
+        })
+        .setOrigin(1, 0);
+    }
 
-    // Üzerine gelince altın çerçeve, tıklayınca savaşa
+    // Üzerine gelince altın çerçeve, tıklayınca bölüm seçimine ya da savaşa
     const glow = this.add.graphics();
     glow.lineStyle(3, COLORS.accent, 1);
     glow.strokeRoundedRect(left, y - CARD_H / 2, CARD_W, CARD_H, 14);
@@ -92,7 +119,8 @@ export class MapSelectScene extends Phaser.Scene {
     hit.on('pointerout', () => glow.setVisible(false));
     hit.on('pointerdown', () => {
       sfx('click');
-      this.scene.start('Battle', { team: this.team, mapId: map.id });
+      if (count > 1) this.scene.start('StageSelect', { team: this.team, mapId: map.id });
+      else this.scene.start('Battle', { team: this.team, mapId: map.id, stage: 1 });
     });
   }
 }

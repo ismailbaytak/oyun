@@ -27,8 +27,11 @@ import { sfx } from '../audio';
 import { addPortrait } from '../gfx/portrait';
 import { COLORS } from '../theme';
 import { addPanel, addTitle } from '../ui/panel';
+import { statsAtLevel } from '../leveling';
+import { getLevelState } from '../progression';
 import type { SaveData } from '../save';
 import type { EquipSlot } from '../battle/types';
+
 
 const MAX_LIST = 8;
 
@@ -121,24 +124,28 @@ export class CharacterScene extends Phaser.Scene {
     });
   }
 
-  private drawStats(save: SaveData) {
+   private drawStats(save: SaveData) {
     const def = getCharacter(this.charId);
     if (!def) return;
+    const level = getLevelState(save, this.charId).level;
+    const base = statsAtLevel(def, level);
     const b = getLoadoutBonus(this.charId, save);
 
-    const line = (label: string, base: number, bonus?: number) =>
-      `${label}: ${base + (bonus ?? 0)}${bonus ? `  (+${bonus})` : ''}`;
+    const line = (label: string, value: number, bonus?: number) =>
+      `${label}: ${value + (bonus ?? 0)}${bonus ? `  (+${bonus})` : ''}`;
 
-    this.track(this.add.text(60, 250, def.name, { fontSize: '24px', color: '#ffffff' }));
+    this.track(
+      this.add.text(60, 250, `${def.name}  Sv ${level}`, { fontSize: '24px', color: '#ffffff' }),
+    );
     this.track(
       this.add.text(
         60,
         286,
         [
-          line('Can', def.maxHp, b.maxHp),
-          line('Saldırı', def.atk, b.atk),
-          line('Savunma', def.def, b.def),
-          line('Hız', def.spd, b.spd),
+          line('Can', base.maxHp, b.maxHp),
+          line('Saldırı', base.atk, b.atk),
+          line('Savunma', base.def, b.def),
+          line('Hız', base.spd, b.spd),
         ],
         { fontSize: '18px', color: '#cccccc', lineSpacing: 6 },
       ),

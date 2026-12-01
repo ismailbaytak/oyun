@@ -1,0 +1,6 @@
+{
+  "maxLevel": 99,
+  "growth": { "maxHp": 0.06, "atk": 0.06, "def": 0.06, "spd": 0.01 },
+  "exp": { "base": 30, "exponent": 1.5 },
+  "firstClearBonus": 2
+}

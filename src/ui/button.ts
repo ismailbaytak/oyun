@@ -6,6 +6,7 @@ export class UiButton extends Phaser.GameObjects.Container {
   private bg: Phaser.GameObjects.Graphics;
   private label: Phaser.GameObjects.Text;
   private hovered = false;
+  private minWidth: number;
 
   constructor(
     scene: Phaser.Scene,
@@ -14,8 +15,10 @@ export class UiButton extends Phaser.GameObjects.Container {
     text: string,
     onClick: () => void,
     fontSize = 22,
+    minWidth = 110,
   ) {
     super(scene, x, y);
+    this.minWidth = minWidth;
 
     this.bg = scene.add.graphics();
     this.label = scene.add
@@ -49,7 +52,7 @@ export class UiButton extends Phaser.GameObjects.Container {
   }
 
   private redraw() {
-    const w = Math.max(110, this.label.width + 44);
+    const w = Math.max(this.minWidth, this.label.width + 44);
     const h = this.label.height + 20;
     this.setSize(w, h);
     if (this.input?.hitArea) (this.input.hitArea as Phaser.Geom.Rectangle).setSize(w, h);
@@ -72,8 +75,9 @@ export function createButton(
   label: string,
   onClick: () => void,
   fontSize = 22,
+  minWidth = 110,
 ): UiButton {
-  const button = new UiButton(scene, x, y, label, onClick, fontSize);
+  const button = new UiButton(scene, x, y, label, onClick, fontSize, minWidth);
   scene.add.existing(button);
   return button;
 }

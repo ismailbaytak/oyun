@@ -2,26 +2,29 @@
   {
     "id": "goblin-forest",
     "name": "Goblin Ormanı",
+    "description": "Başlangıç haritası: 30 bölüm boyunca goblinler, kurtlar ve orklar",
     "background": "forest",
-    "description": "Başlangıç haritası: goblinler ve kurtlar",
-    "waves": [
-      ["goblin", "goblin"],
-      ["goblin", "wolf", "goblin"],
-      ["orc", "goblin", "wolf"]
+    "stageCount": 30,
+    "stages": [
+      { "from": 1, "to": 2, "waves": [["goblin", "goblin"]] },
+      { "from": 3, "to": 5, "waves": [["goblin", "goblin"], ["goblin", "wolf", "goblin"]] },
+      { "from": 6, "to": 9, "waves": [["goblin", "wolf"], ["wolf", "goblin", "wolf"], ["goblin", "goblin", "wolf"]] },
+      { "from": 10, "to": 10, "waves": [["goblin", "wolf", "goblin"], ["wolf", "wolf", "goblin"], ["orc", "goblin", "wolf"]] },
+      { "from": 11, "to": 14, "waves": [["wolf", "goblin", "wolf"], ["goblin", "orc", "wolf"], ["orc", "goblin", "goblin"]] },
+      { "from": 15, "to": 19, "waves": [["orc", "wolf", "goblin"], ["wolf", "wolf", "orc"], ["orc", "goblin", "orc"]] },
+      { "from": 20, "to": 20, "waves": [["orc", "wolf", "wolf"], ["orc", "goblin", "orc"], ["orc", "orc", "wolf"]] },
+      { "from": 21, "to": 29, "waves": [["orc", "wolf", "orc"], ["wolf", "orc", "orc"], ["orc", "orc", "goblin"]] },
+      { "from": 30, "to": 30, "waves": [["orc", "wolf", "orc"], ["orc", "orc", "wolf"], ["orc", "orc", "orc"]] }
     ],
-    "drops": [
-      { "itemId": "goblin-fang", "chance": 0.9, "min": 1, "max": 3 },
-      { "itemId": "iron-ore", "chance": 0.5, "min": 1, "max": 2 },
-      { "itemId": "rusty-sword", "chance": 0.2 },
-      { "itemId": "leather-armor", "chance": 0.2 },
-      { "itemId": "wind-charm", "chance": 0.1 }
-    ]
+    "exp": { "base": 40, "exponent": 1.5 },
+    "drops": []
   },
   {
     "id": "stone-caves",
     "name": "Taş Mağara",
-    "background": "cave",
     "description": "İskeletler ve taş golemler",
+    "background": "cave",
+    "enabled": false,
     "waves": [
       ["skeleton", "skeleton"],
       ["orc", "skeleton"],
@@ -37,8 +40,9 @@
   {
     "id": "orc-fortress",
     "name": "Ork Kalesi",
-    "background": "fortress",
     "description": "Zorlu ork birlikleri",
+    "background": "fortress",
+    "enabled": false,
     "waves": [
       ["orc", "orc"],
       ["golem", "orc"],

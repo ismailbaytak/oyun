@@ -1,4 +1,5 @@
 import { getItem } from './data';
+import { MAX_CHAR_LEVEL } from './leveling';
 import type { EquipSlot } from './battle/types';
 
 const KEY = 'oyun-save-v1';
@@ -19,10 +20,17 @@ export interface Settings {
   music: boolean;
 }
 
+export interface LevelState {
+  level: number;
+  exp: number; // mevcut seviyede biriken tecrübe
+}
+
 export interface SaveData {
-  inventory: Record<string, number>; // sadece malzemeler
+  inventory: Record<string, number>; // malzemeler ve meyveler
   equipment: EquipInstance[]; // sahip olunan ekipman parçaları
   loadouts: Record<string, Loadout>; // karakter id -> yuva -> ekipman uid
+  levels: Record<string, LevelState>; // karakter id -> seviye durumu
+  stageProgress: Record<string, number>; // harita id -> tamamlanan en yüksek bölüm
   lastTeam: string[];
   clears: Record<string, number>;
   settings: Settings;
@@ -32,6 +40,8 @@ const empty = (): SaveData => ({
   inventory: {},
   equipment: [],
   loadouts: {},
+  levels: {},
+  stageProgress: {},
   lastTeam: [],
   clears: {},
   settings: { sfx: true, music: true },
@@ -75,7 +85,7 @@ export function writeSave(data: SaveData) {
   }
 }
 
-// Düşen eşyaları ekler: ekipman parça olarak, malzeme adet olarak
+// Düşen eşyaları ekler: ekipman parça olarak, diğerleri adet olarak
 export function addItems(drops: Record<string, number>) {
   const save = loadSave();
   for (const [id, n] of Object.entries(drops)) {
@@ -94,6 +104,19 @@ export function recordClear(mapId: string) {
   const save = loadSave();
   save.clears[mapId] = (save.clears[mapId] ?? 0) + 1;
   writeSave(save);
+}
+
+// Haritada tamamlanan en yüksek bölüm numarası (hiç yoksa 0)
+export function getStageProgress(mapId: string): number {
+  return loadSave().stageProgress[mapId] ?? 0;
+}
+
+export function recordStageClear(mapId: string, stage: number) {
+  const save = loadSave();
+  if (stage > (save.stageProgress[mapId] ?? 0)) {
+    save.stageProgress[mapId] = stage;
+    writeSave(save);
+  }
 }
 
 export function setLastTeam(team: string[]) {
@@ -181,6 +204,27 @@ export function parseSave(text: string): SaveData | null {
         if (typeof uid === 'string' && save.equipment.some((e) => e.uid === uid)) clean[slot] = uid;
       }
       save.loadouts[characterId] = clean;
+    }
+  }
+
+  const levels = payload.levels;
+  if (isRecord(levels)) {
+    for (const [characterId, value] of Object.entries(levels)) {
+      if (!isRecord(value)) continue;
+      const { level, exp } = value;
+      if (typeof level !== 'number' || !Number.isInteger(level)) continue;
+      if (level < 1 || level > MAX_CHAR_LEVEL) continue;
+      const cleanExp = typeof exp === 'number' && Number.isFinite(exp) && exp >= 0 ? Math.floor(exp) : 0;
+      save.levels[characterId] = { level, exp: cleanExp };
+    }
+  }
+
+  const stageProgress = payload.stageProgress;
+  if (isRecord(stageProgress)) {
+    for (const [mapId, n] of Object.entries(stageProgress)) {
+      if (typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= 9999) {
+        save.stageProgress[mapId] = n;
+      }
     }
   }
 

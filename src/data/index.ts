@@ -2,6 +2,7 @@ import skillsJson from './skills.json';
 import charactersJson from './characters.json';
 import itemsJson from './items.json';
 import mapsJson from './maps.json';
+import { statsAtLevel } from '../leveling';
 import type { CharacterDef, ItemDef, MapDef, SkillDef, StatBonus, Team, Unit } from '../battle/types';
 
 const skills = skillsJson as unknown as SkillDef[];
@@ -60,23 +61,27 @@ export function createUnit(
   unitId: string,
   team: Team,
   bonus: StatBonus = {},
+  level = 1,
 ): Unit {
   const c = getCharacter(characterId);
   if (!c) throw new Error(`Karakter bulunamadı: ${characterId}`);
 
-  const maxHp = c.maxHp + (bonus.maxHp ?? 0);
+  const lv = Math.max(1, Math.floor(level));
+  const base = statsAtLevel(c, lv);
+  const maxHp = base.maxHp + (bonus.maxHp ?? 0);
 
   return {
     id: unitId,
     characterId: c.id,
     name: c.name,
     team,
+    level: lv,
     color: toColorNumber(c.color),
     maxHp,
     hp: maxHp,
-    atk: c.atk + (bonus.atk ?? 0),
-    def: c.def + (bonus.def ?? 0),
-    spd: c.spd + (bonus.spd ?? 0),
+    atk: base.atk + (bonus.atk ?? 0),
+    def: base.def + (bonus.def ?? 0),
+    spd: base.spd + (bonus.spd ?? 0),
     crit: c.crit ?? 0.1,
     skills: c.skills.map((skillId) => {
       const s = getSkill(skillId);
@@ -86,4 +91,54 @@ export function createUnit(
     cooldowns: {},
     statuses: [],
   };
+}
+export function getStageCount(map: MapDef): number {
+  return map.stageCount ?? 1;
+}
+
+// Bölüm numarasına uyan şablonun dalgaları (bölümsüz haritalarda eski `waves`)
+export function getStageWaves(map: MapDef, stage: number): string[][] {
+  const template = map.stages?.find((s) => stage >= s.from && stage <= s.to);
+  return template?.waves ?? map.waves ?? [];
+}
+
+// Haritada karşılaşılan tüm düşman karakter id'leri (tekrarsız)
+export function getMapEnemyIds(map: MapDef): string[] {
+  const all = [...(map.stages ?? []).flatMap((s) => s.waves.flat()), ...(map.waves ?? []).flat()];
+  return [...new Set(all)];
+}
+
+// Bölüm için tecrübe bütçesini meyvelere böler (en büyük meyveden başlayarak).
+// Kalan küçük kısım, olasılıkla bir küçük meyveye dönüşür.
+export function rollExpFruits(
+  map: MapDef,
+  stage: number,
+  bonus = 1,
+  rng: () => number = Math.random,
+): Record<string, number> {
+  if (!map.exp) return {};
+
+  const fruits = items
+    .filter((i) => i.type === 'fruit' && i.exp)
+    .sort((a, b) => (b.exp ?? 0) - (a.exp ?? 0));
+  if (fruits.length === 0) return {};
+
+  let remaining = map.exp.base * Math.pow(stage, map.exp.exponent) * bonus * (0.85 + rng() * 0.3);
+  const result: Record<string, number> = {};
+
+  for (const fruit of fruits) {
+    const value = fruit.exp ?? 0;
+    const count = Math.floor(remaining / value);
+    if (count > 0) {
+      result[fruit.id] = count;
+      remaining -= count * value;
+    }
+  }
+
+  const smallest = fruits[fruits.length - 1];
+  const smallValue = smallest.exp ?? 1;
+  if (remaining > 0 && rng() < remaining / smallValue) {
+    result[smallest.id] = (result[smallest.id] ?? 0) + 1;
+  }
+  return result;
 }

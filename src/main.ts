@@ -9,9 +9,11 @@ import { PreloadScene } from './scenes/PreloadScene';
 import { MenuScene } from './scenes/MenuScene';
 import { SelectScene } from './scenes/SelectScene';
 import { MapSelectScene } from './scenes/MapSelectScene';
+import { StageSelectScene } from './scenes/StageSelectScene';
 import { BattleScene } from './scenes/BattleScene';
 import { InventoryScene } from './scenes/InventoryScene';
 import { CharacterScene } from './scenes/CharacterScene';
+import { LevelScene } from './scenes/LevelScene';
 import { SettingsScene } from './scenes/SettingsScene';
 
 installTextDefaults();
@@ -31,9 +33,11 @@ const game = new Phaser.Game({
     MenuScene,
     SelectScene,
     MapSelectScene,
+    StageSelectScene,
     BattleScene,
     InventoryScene,
     CharacterScene,
+    LevelScene,
     SettingsScene,
   ],
 });
