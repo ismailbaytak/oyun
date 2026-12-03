@@ -9,13 +9,21 @@ import {
   SLOTS,
   SLOT_LABELS,
   bonusAtLevel,
+  bulkSell,
+  cycleAutoSellLevel,
   equip,
   findOwner,
   formatBonus,
+  getAutoSellLevel,
   getLoadoutBonus,
+  previewBulkSell,
+  sellItem,
+  sellPrice,
+  toggleLock,
   unequip,
   upgrade,
   upgradeGoldCost,
+  upgradeOdds,
 } from '../equipment';
 import { addPortrait } from '../gfx/portrait';
 import { statsAtLevel } from '../leveling';
@@ -25,11 +33,15 @@ import type { SaveData } from '../save';
 import { COLORS, TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import { addGoldBadge } from '../ui/gold';
+import { drawLock } from '../ui/icons';
 import { addPanel, addTitle } from '../ui/panel';
 import type { EquipSlot } from '../battle/types';
 
-const MAX_LIST = 8;
+const MAX_LIST = 6;
 const fmt = (n: number) => n.toLocaleString('tr-TR');
+
+// İkinci tıklamayla onaylanması gereken riskli işlemler
+type Pending = { kind: 'upgrade' | 'sell'; uid: string } | { kind: 'bulk' };
 
 export class CharacterScene extends Phaser.Scene {
   private charId = '';
@@ -37,6 +49,7 @@ export class CharacterScene extends Phaser.Scene {
   private selectedUid: string | null = null;
   private listPage = 0;
   private message = '';
+  private pending: Pending | null = null;
   private dynamic: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
@@ -52,6 +65,7 @@ export class CharacterScene extends Phaser.Scene {
     this.selectedUid = loadSave().loadouts[this.charId]?.weapon ?? null;
     this.listPage = 0;
     this.message = '';
+    this.pending = null;
     this.dynamic = [];
 
     addTitle(this, 'Karakterler ve Ekipman', 36);
@@ -69,8 +83,11 @@ export class CharacterScene extends Phaser.Scene {
     return obj;
   }
 
-  // Değişen her şey sonrası ekranın dinamik kısmı baştan çizilir
-  private render() {
+  // Ekranın dinamik kısmı baştan çizilir. Onay bekleyen işlem, sadece
+  // onay tıklaması için `keepPending` ile korunur; başka her etkileşim onu sıfırlar.
+  private render(keepPending = false) {
+    if (!keepPending) this.pending = null;
+
     this.dynamic.forEach((o) => o.destroy());
     this.dynamic = [];
 
@@ -79,6 +96,7 @@ export class CharacterScene extends Phaser.Scene {
     this.drawStats(save);
     this.drawSlots(save);
     this.drawList(save);
+    this.drawBulk(save);
     this.drawDetail(save);
 
     addGoldBadge(this, 1090, 36, save.gold).forEach((o) => this.track(o));
@@ -299,6 +317,10 @@ export class CharacterScene extends Phaser.Scene {
             .setOrigin(1, 0.5),
         );
       }
+      if (inst.locked) {
+        const lock = this.track(this.add.graphics());
+        drawLock(lock, 742, y - 5, 0xf2b950);
+      }
 
       const owner = findOwner(save, inst.uid);
       if (owner) {
@@ -310,6 +332,70 @@ export class CharacterScene extends Phaser.Scene {
         );
       }
     });
+  }
+
+  // Orta panelin altı: satış eşiği ve toplu satış
+  private drawBulk(save: SaveData) {
+    const threshold = getAutoSellLevel();
+
+    this.track(
+      this.add
+        .text(445, 540, 'Satış eşiği (toplu/otomatik):', { fontSize: '14px', color: TEXT.muted })
+        .setOrigin(0, 0.5),
+    );
+    this.track(
+      createButton(
+        this,
+        790,
+        540,
+        threshold > 0 ? `Sv ≤ ${threshold}` : 'Kapalı',
+        () => {
+          const next = cycleAutoSellLevel();
+          this.message = next > 0 ? `Satış eşiği: Sv ${next} ve altı` : 'Satış eşiği kapatıldı';
+          this.render();
+        },
+        15,
+        80,
+      ),
+    );
+
+    const preview = previewBulkSell(save, this.slot);
+    const confirming = this.pending?.kind === 'bulk';
+    const label = confirming
+      ? `Emin misin? ${preview.count} eşya satılacak`
+      : `Toplu Sat: ${preview.count} adet (+${fmt(preview.gold)} altın)`;
+
+    this.track(
+      createButton(
+        this,
+        640,
+        580,
+        label,
+        () => {
+          if (preview.count === 0) {
+            this.message =
+              threshold > 0
+                ? 'Bu yuvada satılacak eşya yok (+0, kilitsiz, takılı olmayan)'
+                : 'Önce bir satış eşiği seç';
+            sfx('error');
+            this.render();
+            return;
+          }
+          if (!confirming) {
+            this.pending = { kind: 'bulk' };
+            this.message = `Sv ≤ ${threshold} olan ${preview.count} eşya satılacak. Onaylamak için tekrar bas`;
+            this.render(true);
+            return;
+          }
+          const result = bulkSell(this.slot);
+          this.message = result.message;
+          sfx(result.ok ? 'equip' : 'error');
+          this.render();
+        },
+        15,
+        200,
+      ).setAlpha(preview.count > 0 ? 1 : 0.5),
+    );
   }
 
   private drawDetail(save: SaveData) {
@@ -329,6 +415,8 @@ export class CharacterScene extends Phaser.Scene {
     const rarity = item.rarity ?? 'common';
     const plus = inst.level;
     const charLevel = getLevelState(save, this.charId).level;
+    const owner = findOwner(save, inst.uid);
+    const mine = owner === this.charId;
 
     this.track(
       this.add.text(880, 250, `${item.name} +${plus}`, {
@@ -346,7 +434,7 @@ export class CharacterScene extends Phaser.Scene {
         880,
         286,
         [
-          `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]} | Eşya Sv ${item.itemLevel ?? '-'}`,
+          `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]} | Eşya Sv ${item.itemLevel ?? '-'}${inst.locked ? ' | Kilitli' : ''}`,
           `Şu an: ${formatBonus(bonusAtLevel(item, plus))}`,
           next,
         ],
@@ -359,50 +447,57 @@ export class CharacterScene extends Phaser.Scene {
       const ok = charLevel >= item.itemLevel;
       const who = getCharacter(this.charId)?.name ?? '';
       this.track(
-        this.add.text(
-          880,
-          404,
-          `Gerekli seviye: ${item.itemLevel}  (${who} Sv ${charLevel})`,
-          { fontSize: '16px', color: ok ? TEXT.good : TEXT.bad, wordWrap: { width: 340 } },
-        ),
+        this.add.text(880, 384, `Gerekli seviye: ${item.itemLevel}  (${who} Sv ${charLevel})`, {
+          fontSize: '16px',
+          color: ok ? TEXT.good : TEXT.bad,
+          wordWrap: { width: 340 },
+        }),
       );
     }
 
-    // Geliştirme bilgisi: altınla +4'e kadar
+    // Geliştirme: maliyet ve risk
     const cost = upgradeGoldCost(item, plus);
+    const odds = upgradeOdds(plus + 1);
     if (plus >= MAX_PLUS) {
       this.track(
-        this.add.text(880, 446, 'Geliştirme tamamlandı', { fontSize: '16px', color: TEXT.good }),
+        this.add.text(880, 412, 'Geliştirme tamamlandı', { fontSize: '16px', color: TEXT.good }),
       );
     } else if (cost === null) {
       this.track(
         this.add.text(
           880,
-          446,
+          412,
           `+${GOLD_MAX_PLUS} sonrası için özel + basma malzemesi gerekir (yakında)`,
           { fontSize: '16px', color: TEXT.info, wordWrap: { width: 340 } },
         ),
       );
     } else {
       this.track(
-        this.add.text(880, 446, 'Geliştirme maliyeti:', { fontSize: '16px', color: '#aaaaaa' }),
-      );
-      this.track(
-        this.add.text(880, 472, `Altın: ${fmt(save.gold)} / ${fmt(cost)}`, {
+        this.add.text(880, 412, `Altın: ${fmt(save.gold)} / ${fmt(cost)}`, {
           fontSize: '16px',
           color: save.gold >= cost ? TEXT.good : TEXT.bad,
         }),
       );
+      const successPct = Math.round(odds.success * 100);
+      const destroyPct = Math.round(odds.destroy * 100);
+      this.track(
+        this.add.text(
+          880,
+          438,
+          destroyPct > 0
+            ? `Başarı %${successPct} | Yok olma riski %${destroyPct}`
+            : `Başarı %${successPct} | Başarısızlıkta eşya korunur`,
+          { fontSize: '15px', color: destroyPct > 0 ? TEXT.bad : TEXT.good },
+        ),
+      );
     }
 
-    const owner = findOwner(save, inst.uid);
-    const mine = owner === this.charId;
-
+    // Satır 1: Tak/Çıkar ve Geliştir
     this.track(
       createButton(
         this,
-        960,
-        572,
+        965,
+        500,
         mine ? 'Çıkar' : 'Tak',
         () => {
           if (mine) {
@@ -416,25 +511,94 @@ export class CharacterScene extends Phaser.Scene {
           }
           this.render();
         },
-        20,
+        18,
       ),
     );
 
+    const confirmingUpgrade = this.pending?.kind === 'upgrade' && this.pending.uid === inst.uid;
     const canUpgrade = cost !== null && save.gold >= cost;
+    const upgradeLabel =
+      plus >= MAX_PLUS
+        ? 'Maks. seviye'
+        : confirmingUpgrade
+          ? `Onayla (%${Math.round(odds.destroy * 100)} risk)`
+          : 'Geliştir';
+
     this.track(
       createButton(
         this,
-        1130,
-        572,
-        plus >= MAX_PLUS ? 'Maks. seviye' : 'Geliştir',
+        1135,
+        500,
+        upgradeLabel,
         () => {
+          // Riskli denemede önce uyar, ikinci tıklamada dene
+          if (cost !== null && canUpgrade && odds.destroy > 0 && !confirmingUpgrade) {
+            this.pending = { kind: 'upgrade', uid: inst.uid };
+            this.message = `Dikkat: başarısız olursa eşya %${Math.round(odds.destroy * 100)} ihtimalle yok olur. Denemek için tekrar bas`;
+            this.render(true);
+            return;
+          }
+
           const result = upgrade(inst.uid);
           this.message = result.message;
-          sfx(result.ok ? 'upgrade' : 'error');
+          if (result.outcome === 'success') sfx('upgrade');
+          else if (result.outcome === 'fail') sfx('miss');
+          else sfx(result.outcome === 'destroyed' ? 'death' : 'error');
+          if (result.outcome === 'destroyed') this.selectedUid = null;
           this.render();
         },
-        20,
+        18,
       ).setAlpha(canUpgrade ? 1 : 0.4),
+    );
+
+    // Satır 2: Sat ve Kilitle
+    const price = item.itemLevel !== undefined ? sellPrice(item.itemLevel, plus) : 0;
+    const confirmingSell = this.pending?.kind === 'sell' && this.pending.uid === inst.uid;
+    const sellable = !mine && !owner && !inst.locked;
+
+    this.track(
+      createButton(
+        this,
+        965,
+        552,
+        confirmingSell ? `Emin misin? (+${fmt(price)})` : `Sat (+${fmt(price)})`,
+        () => {
+          if (!sellable) {
+            this.message = owner ? 'Takılı eşya satılamaz' : 'Kilitli eşya satılamaz';
+            sfx('error');
+            this.render();
+            return;
+          }
+          if (!confirmingSell) {
+            this.pending = { kind: 'sell', uid: inst.uid };
+            this.message = `${item.name} +${plus} satılacak. Onaylamak için tekrar bas`;
+            this.render(true);
+            return;
+          }
+          const result = sellItem(inst.uid);
+          this.message = result.message;
+          sfx(result.ok ? 'equip' : 'error');
+          this.selectedUid = null;
+          this.render();
+        },
+        18,
+      ).setAlpha(sellable ? 1 : 0.4),
+    );
+
+    this.track(
+      createButton(
+        this,
+        1135,
+        552,
+        inst.locked ? 'Kilidi Aç' : 'Kilitle',
+        () => {
+          const result = toggleLock(inst.uid);
+          this.message = result.message;
+          sfx('click');
+          this.render();
+        },
+        18,
+      ),
     );
   }
 }

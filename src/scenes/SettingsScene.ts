@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { getSettings, reloadSettings, setMusicEnabled, setSfxEnabled } from '../audio';
 import { downloadSave, pickAndImportSave } from '../backup';
+import { cycleAutoSellLevel, getAutoSellLevel } from '../equipment';
 import { resetSave } from '../save';
 import { FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
@@ -28,51 +29,75 @@ export class SettingsScene extends Phaser.Scene {
           color: TEXT.muted,
         })
         .setOrigin(0.5);
+    const autoSellText = () => {
+      const level = getAutoSellLevel();
+      return `Otomatik satış: ${level > 0 ? `Sv ≤ ${level}` : 'Kapalı'}`;
+    };
 
-    section(155, 'SES');
+    section(150, 'SES');
 
     const sfxBtn: UiButton = createButton(
       this,
       640,
-      205,
+      192,
       `Efekt sesleri: ${onOff(getSettings().sfx)}`,
       () => {
         setSfxEnabled(!getSettings().sfx);
         sfxBtn.setText(`Efekt sesleri: ${onOff(getSettings().sfx)}`);
       },
-      24,
+      22,
     );
 
     const musicBtn: UiButton = createButton(
       this,
       640,
-      275,
+      250,
       `Müzik: ${onOff(getSettings().music)}`,
       () => {
         setMusicEnabled(!getSettings().music);
         musicBtn.setText(`Müzik: ${onOff(getSettings().music)}`);
       },
-      24,
+      22,
     );
 
-    section(345, 'KAYIT');
+    section(305, 'EŞYA');
+
+    const autoSellBtn: UiButton = createButton(
+      this,
+      640,
+      348,
+      autoSellText(),
+      () => {
+        cycleAutoSellLevel();
+        autoSellBtn.setText(autoSellText());
+      },
+      22,
+    );
+    this.add
+      .text(640, 385, 'Bu seviye ve altındaki yeni eşyalar düşünce otomatik altına çevrilir', {
+        fontSize: '14px',
+        color: TEXT.muted,
+      })
+      .setOrigin(0.5);
+
+    section(425, 'KAYIT');
 
     createButton(
       this,
       640,
-      395,
+      468,
       'Kaydı Dışa Aktar (yedek al)',
       () => {
         downloadSave();
         this.showMessage('Yedek dosyası indirildi', true);
       },
-      22,
+      20,
     );
 
     createButton(
       this,
       640,
-      460,
+      524,
       'Kaydı İçe Aktar (yedekten yükle)',
       () => {
         pickAndImportSave((ok, msg) => {
@@ -80,14 +105,14 @@ export class SettingsScene extends Phaser.Scene {
           this.showMessage(msg, ok);
         });
       },
-      22,
+      20,
     );
 
     let armed = false;
     const resetBtn: UiButton = createButton(
       this,
       640,
-      540,
+      584,
       'Kaydı Sıfırla',
       () => {
         if (!armed) {
@@ -99,11 +124,11 @@ export class SettingsScene extends Phaser.Scene {
         reloadSettings();
         this.scene.restart();
       },
-      22,
+      20,
     );
 
     this.message = this.add
-      .text(640, 602, '', { fontSize: '20px', color: TEXT.info })
+      .text(640, 626, '', { fontSize: '18px', color: TEXT.info })
       .setOrigin(0.5);
 
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);

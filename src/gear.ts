@@ -10,6 +10,8 @@ interface GearConfig {
   tiers: number[];
   tierNames: Record<string, string>;
   maxPlus: number;
+  plusRules: { success: number; destroy: number }[];
+  sell: { base: number; levelExponent: number; plusFactor: number };
   goldMaxPlus: number;
   plusBonus: number;
   goldCost: { base: number; levelExponent: number };
@@ -67,4 +69,20 @@ export function generateGearItems(): ItemDef[] {
     }
   }
   return items;
+}
+export interface UpgradeOdds {
+  success: number; // başarı şansı (0-1)
+  destroy: number; // başarısızlıkta eşyanın yok olma şansı (0-1)
+}
+
+// Hedef + seviyesine çıkma denemesinin şansları (+1 için targetPlus = 1)
+export function upgradeOdds(targetPlus: number): UpgradeOdds {
+  return cfg.plusRules[targetPlus - 1] ?? { success: 1, destroy: 0 };
+}
+
+// Eşyanın altın karşılığı: eşya seviyesi ve + seviyesiyle artar
+export function sellPrice(itemLevel: number, plus: number): number {
+  const raw =
+    cfg.sell.base * Math.pow(itemLevel, cfg.sell.levelExponent) * (1 + cfg.sell.plusFactor * plus);
+  return Math.max(1, Math.round(raw));
 }

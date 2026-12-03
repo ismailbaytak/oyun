@@ -1,17 +1,20 @@
 import { getCharacter, getItem } from './data';
 import {
+  GEAR_TIERS,
   GOLD_MAX_PLUS,
   MAX_PLUS,
   REQUIRE_CHARACTER_LEVEL,
   computeBonus,
   goldCost,
+  sellPrice,
+  upgradeOdds,
 } from './gear';
 import { getLevelState } from './progression';
-import { loadSave, writeSave } from './save';
+import { loadSave, updateSettings, writeSave } from './save';
 import type { EquipSlot, ItemDef, StatBonus } from './battle/types';
-import type { SaveData } from './save';
+import type { EquipInstance, SaveData } from './save';
 
-export { GOLD_MAX_PLUS, MAX_PLUS };
+export { GOLD_MAX_PLUS, MAX_PLUS, sellPrice, upgradeOdds };
 
 export const SLOTS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 
@@ -36,6 +39,15 @@ export const RARITY_LABELS: Record<string, string> = {
   rare: 'Nadir',
   epic: 'Destansı',
 };
+
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+}
+
+export interface UpgradeResult extends ActionResult {
+  outcome: 'success' | 'fail' | 'destroyed' | 'blocked';
+}
 
 // Eşyanın belirli + seviyesindeki stat bonusu
 export function bonusAtLevel(item: ItemDef, plus: number): StatBonus {
@@ -79,9 +91,14 @@ export function getLoadoutBonus(characterId: string, save: SaveData = loadSave()
   return total;
 }
 
-export interface ActionResult {
-  ok: boolean;
-  message: string;
+// Bir ekipman parçasını envanterden ve takılı olduğu yuvadan siler
+function removeInstance(save: SaveData, uid: string) {
+  save.equipment = save.equipment.filter((e) => e.uid !== uid);
+  for (const slots of Object.values(save.loadouts)) {
+    for (const s of SLOTS) {
+      if (slots[s] === uid) delete slots[s];
+    }
+  }
 }
 
 export function equip(characterId: string, uid: string): ActionResult {
@@ -127,26 +144,155 @@ export function unequip(characterId: string, slot: EquipSlot) {
   writeSave(save);
 }
 
-// Altınla geliştirme: +4'e kadar. Sonrası özel malzeme gerektirir (sonraki aşama).
-export function upgrade(uid: string): ActionResult {
+// Altınla geliştirme: +4'e kadar. Her denemede altın harcanır; başarısızlıkta
+// eşya risk tablosuna göre yok olabilir. Sonrası özel malzeme gerektirir (sonraki aşama).
+export function upgrade(uid: string, rng: () => number = Math.random): UpgradeResult {
+  const blocked = (message: string): UpgradeResult => ({ ok: false, message, outcome: 'blocked' });
+
   const save = loadSave();
   const inst = save.equipment.find((e) => e.uid === uid);
   const item = inst ? getItem(inst.itemId) : undefined;
-  if (!inst || !item) return { ok: false, message: 'Eşya bulunamadı' };
+  if (!inst || !item) return blocked('Eşya bulunamadı');
 
-  if (inst.level >= MAX_PLUS) return { ok: false, message: `Bu eşya zaten +${MAX_PLUS}` };
+  if (inst.level >= MAX_PLUS) return blocked(`Bu eşya zaten +${MAX_PLUS}`);
 
   const cost = upgradeGoldCost(item, inst.level);
   if (cost === null) {
+    return blocked(`+${GOLD_MAX_PLUS} sonrası için özel + basma malzemesi gerekir (yakında)`);
+  }
+  if (save.gold < cost) return blocked('Yeterli altın yok');
+
+  const odds = upgradeOdds(inst.level + 1);
+  save.gold -= cost; // başarılı da olsa başarısız da olsa altın harcanır
+
+  if (rng() < odds.success) {
+    inst.level++;
+    writeSave(save);
+    return { ok: true, message: `${item.name} +${inst.level} oldu!`, outcome: 'success' };
+  }
+
+  if (rng() < odds.destroy) {
+    removeInstance(save, uid);
+    writeSave(save);
     return {
       ok: false,
-      message: `+${GOLD_MAX_PLUS} sonrası için özel + basma malzemesi gerekir (yakında)`,
+      message: `${item.name} +${inst.level} yok oldu!`,
+      outcome: 'destroyed',
     };
   }
-  if (save.gold < cost) return { ok: false, message: 'Yeterli altın yok' };
 
-  save.gold -= cost;
-  inst.level++;
   writeSave(save);
-  return { ok: true, message: `${item.name} +${inst.level} oldu!` };
+  return { ok: false, message: 'Geliştirme başarısız oldu, eşya korundu', outcome: 'fail' };
+}
+
+// ---------- Kilitleme ve satış ----------
+
+export function toggleLock(uid: string): ActionResult {
+  const save = loadSave();
+  const inst = save.equipment.find((e) => e.uid === uid);
+  if (!inst) return { ok: false, message: 'Eşya bulunamadı' };
+  inst.locked = !inst.locked;
+  writeSave(save);
+  return { ok: true, message: inst.locked ? 'Eşya kilitlendi' : 'Eşyanın kilidi açıldı' };
+}
+
+export function sellItem(uid: string): ActionResult {
+  const save = loadSave();
+  const inst = save.equipment.find((e) => e.uid === uid);
+  const item = inst ? getItem(inst.itemId) : undefined;
+  if (!inst || !item || item.itemLevel === undefined) return { ok: false, message: 'Eşya bulunamadı' };
+  if (inst.locked) return { ok: false, message: 'Kilitli eşya satılamaz' };
+  if (findOwner(save, uid)) return { ok: false, message: 'Takılı eşya satılamaz' };
+
+  const price = sellPrice(item.itemLevel, inst.level);
+  removeInstance(save, uid);
+  save.gold += price;
+  writeSave(save);
+  return { ok: true, message: `${item.name} +${inst.level} satıldı: +${price.toLocaleString('tr-TR')} altın` };
+}
+
+export function getAutoSellLevel(): number {
+  return loadSave().settings.autoSellLevel ?? 0;
+}
+
+// Satış eşiğini sıradaki değere geçirir: Kapalı(0) → 1 → 5 → 10 → ... → 50 → Kapalı
+const AUTO_SELL_STEPS = [0, ...GEAR_TIERS];
+
+export function cycleAutoSellLevel(): number {
+  const current = getAutoSellLevel();
+  const idx = AUTO_SELL_STEPS.indexOf(current);
+  const next = AUTO_SELL_STEPS[(idx + 1) % AUTO_SELL_STEPS.length];
+  updateSettings({ autoSellLevel: next });
+  return next;
+}
+
+// Toplu satışa uygun parçalar: eşik ve altı seviyede, +0, kilitsiz, takılı olmayan
+export function bulkSellCandidates(save: SaveData, slot: EquipSlot): EquipInstance[] {
+  const threshold = save.settings.autoSellLevel ?? 0;
+  if (threshold <= 0) return [];
+  return save.equipment.filter((e) => {
+    const item = getItem(e.itemId);
+    return (
+      item?.slot === slot &&
+      item.itemLevel !== undefined &&
+      item.itemLevel <= threshold &&
+      e.level === 0 &&
+      !e.locked &&
+      findOwner(save, e.uid) === undefined
+    );
+  });
+}
+
+export function previewBulkSell(save: SaveData, slot: EquipSlot): { count: number; gold: number } {
+  const targets = bulkSellCandidates(save, slot);
+  let gold = 0;
+  for (const inst of targets) {
+    const item = getItem(inst.itemId);
+    if (item?.itemLevel !== undefined) gold += sellPrice(item.itemLevel, inst.level);
+  }
+  return { count: targets.length, gold };
+}
+
+export function bulkSell(slot: EquipSlot): ActionResult {
+  const save = loadSave();
+  const targets = bulkSellCandidates(save, slot);
+  if (targets.length === 0) return { ok: false, message: 'Satılacak eşya yok' };
+
+  const { gold } = previewBulkSell(save, slot);
+  save.equipment = save.equipment.filter((e) => !targets.includes(e));
+  save.gold += gold;
+  writeSave(save);
+  return {
+    ok: true,
+    message: `${targets.length} eşya satıldı: +${gold.toLocaleString('tr-TR')} altın`,
+  };
+}
+
+// Savaş ödüllerindeki eşiğin altındaki ekipmanları otomatik satar.
+// Geri dönen `kept` envantere eklenir, `gold` bakiyeye yazılır.
+export function autoSellDrops(drops: Record<string, number>): {
+  kept: Record<string, number>;
+  sold: Record<string, number>;
+  gold: number;
+} {
+  const threshold = getAutoSellLevel();
+  const kept: Record<string, number> = {};
+  const sold: Record<string, number> = {};
+  let gold = 0;
+
+  for (const [id, n] of Object.entries(drops)) {
+    const item = getItem(id);
+    if (
+      threshold > 0 &&
+      item?.type === 'equipment' &&
+      item.itemLevel !== undefined &&
+      item.itemLevel <= threshold
+    ) {
+      sold[id] = n;
+      gold += sellPrice(item.itemLevel, 0) * n;
+    } else {
+      kept[id] = n;
+    }
+  }
+  return { kept, sold, gold };
 }

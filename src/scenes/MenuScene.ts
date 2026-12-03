@@ -11,7 +11,7 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     this.drawEmblem(640, 120);
-        addGoldBadge(this, 1090, 40, loadSave().gold);
+    addGoldBadge(this, 1090, 40, loadSave().gold);
 
     const title = this.add
       .text(640, 232, GAME_TITLE, {

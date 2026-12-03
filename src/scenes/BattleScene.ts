@@ -3,7 +3,6 @@ import { Battle } from '../battle/Battle';
 //import { chooseAiAction } from '../battle/ai';
 import { STATUS_LABELS } from '../battle/status';
 import { sfx, statusSfx } from '../audio';
-import { getLoadoutBonus } from '../equipment';
 import { UnitSprite } from '../gfx/UnitSprite';
 import { createButton } from '../ui/button';
 import { addBackground } from '../gfx/backgrounds';
@@ -12,6 +11,7 @@ import { chooseAiAction, chooseAutoAction } from '../battle/ai';
 import { AutoButton } from '../ui/AutoButton';
 import { FIRST_CLEAR_BONUS } from '../leveling';
 import { getLevelState } from '../progression';
+import { autoSellDrops, getLoadoutBonus } from '../equipment';
 import { createUnit, getCharacter, getItem, getMap, getMaps, getStageCount, getStageWaves, rollDrops, rollExpFruits, rollGold, rollItemDrops } from '../data';
 import { addGold, addItems, getStageProgress, loadSave, recordClear, recordStageClear } from '../save';
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
@@ -613,21 +613,29 @@ export class BattleScene extends Phaser.Scene {
     }
     const gold = rollGold(map, this.stage, bonus);
 
-    addItems(drops);
-    if (gold > 0) addGold(gold);
+    // Satış eşiğinin altındaki eşyalar otomatik altına çevrilir
+    const sale = autoSellDrops(drops);
+
+    addItems(sale.kept);
+    if (gold + sale.gold > 0) addGold(gold + sale.gold);
     recordClear(map.id);
     recordStageClear(map.id, this.stage);
 
     this.info.setText(`BÖLÜM ${this.stage} TAMAMLANDI!`);
     sfx('victory');
 
-    const lines = Object.entries(drops).map(([id, n]) => {
+    const lines = Object.entries(sale.kept).map(([id, n]) => {
       const item = getItem(id);
       const label =
         item?.itemLevel !== undefined ? `${item.name} (Sv ${item.itemLevel})` : (item?.name ?? id);
       return `${label} x${n}`;
     });
     if (gold > 0) lines.unshift(`Altın: +${gold.toLocaleString('tr-TR')}`);
+
+    const soldCount = Object.values(sale.sold).reduce((a, b) => a + b, 0);
+    if (soldCount > 0) {
+      lines.push(`Otomatik satıldı: ${soldCount} eşya (+${sale.gold.toLocaleString('tr-TR')} altın)`);
+    }
 
     const bonusApplied = first && (map.exp || map.gold);
     const header = bonusApplied
@@ -646,6 +654,7 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     addButtons(hasNext);
+
 
   }
 }

@@ -20,6 +20,7 @@ export interface EquipInstance {
   uid: string;
   itemId: string;
   level: number;
+  locked?: boolean; // true ise satılamaz
 }
 
 export type Loadout = Partial<Record<EquipSlot, string>>;
@@ -27,6 +28,7 @@ export type Loadout = Partial<Record<EquipSlot, string>>;
 export interface Settings {
   sfx: boolean;
   music: boolean;
+  autoSellLevel: number; // 0 = kapalı; bu eşya seviyesi ve altı düşünce otomatik satılır
 }
 
 export interface LevelState {
@@ -55,7 +57,7 @@ const empty = (): SaveData => ({
   stageProgress: {},
   lastTeam: [],
   clears: {},
-  settings: { sfx: true, music: true },
+  settings: { sfx: true, music: true, autoSellLevel: 0 },
 });
 
 function newUid(itemId: string): string {
@@ -92,6 +94,7 @@ export function loadSave(): SaveData {
     const raw = localStorage.getItem(KEY);
     if (!raw) return empty();
     const save: SaveData = { ...empty(), ...JSON.parse(raw) };
+    save.settings = { ...empty().settings, ...save.settings };
     if (migrate(save)) writeSave(save);
     return save;
   } catch {
@@ -217,13 +220,13 @@ export function parseSave(text: string): SaveData | null {
     const seen = new Set<string>();
     for (const e of equipment) {
       if (!isRecord(e)) continue;
-      const { uid, itemId: rawId, level } = e;
+      const { uid, itemId: rawId, level, locked } = e;
       if (typeof uid !== 'string' || typeof rawId !== 'string') continue;
       const itemId = LEGACY_ITEM_IDS[rawId] ?? rawId;
       if (seen.has(uid) || !getItem(itemId)) continue;
       if (typeof level !== 'number' || !Number.isInteger(level) || level < 0 || level > 99) continue;
       seen.add(uid);
-      save.equipment.push({ uid, itemId, level });
+      save.equipment.push({ uid, itemId, level, locked: locked === true });
     }
   }
 
@@ -277,6 +280,13 @@ export function parseSave(text: string): SaveData | null {
   if (isRecord(settings)) {
     if (typeof settings.sfx === 'boolean') save.settings.sfx = settings.sfx;
     if (typeof settings.music === 'boolean') save.settings.music = settings.music;
+    if (
+      typeof settings.autoSellLevel === 'number' &&
+      Number.isFinite(settings.autoSellLevel) &&
+      settings.autoSellLevel >= 0
+    ) {
+      save.settings.autoSellLevel = Math.floor(settings.autoSellLevel);
+    }
   }
 
   return save;
