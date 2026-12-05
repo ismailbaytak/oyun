@@ -14,6 +14,7 @@ import { getLevelState } from '../progression';
 import { autoSellDrops, getLoadoutBonus } from '../equipment';
 import { createUnit, getCharacter, getItem, getMap, getMaps, getStageCount, getStageWaves, rollDrops, rollExpFruits, rollGold, rollItemDrops } from '../data';
 import { addGold, addItems, getStageProgress, loadSave, recordClear, recordStageClear } from '../save';
+import { PauseButton } from '../ui/PauseButton';
 import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
 
 interface UnitView {
@@ -145,6 +146,17 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-A', onAutoKey);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-A', onAutoKey);
+    });
+    // Duraklat düğmesi ve ESC kısayolu
+    const pauseBtn = new PauseButton(this, 1128, 64, () => this.pauseBattle());
+    this.add.existing(pauseBtn);
+    pauseBtn.on('pointerover', () => this.hint.setText('Duraklat (ESC)'));
+    pauseBtn.on('pointerout', () => this.hint.setText(''));
+
+    const onEscKey = () => this.pauseBattle();
+    this.input.keyboard?.on('keydown-ESC', onEscKey);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown-ESC', onEscKey);
     });
 
     this.spawnViews();
@@ -295,6 +307,22 @@ export class BattleScene extends Phaser.Scene {
           : chooseAiAction(this.battle, actor);
       this.execute(choice.skillId, choice.targetId);
     });
+  }
+  // Savaşı dondurup duraklatma menüsünü üstüne açar
+  private pauseBattle() {
+    if (this.battle.winner || this.scene.isPaused()) return;
+
+    const map = getMap(this.mapId) ?? getMaps()[0];
+    const waveCount = getStageWaves(map, this.stage).length;
+
+    this.scene.launch('Pause', {
+      team: this.teamIds,
+      mapId: map.id,
+      stage: this.stage,
+      title: `${map.name} - Bölüm ${this.stage} - Dalga ${this.waveIndex + 1}/${waveCount}`,
+      pickScene: getStageCount(map) > 1 ? 'StageSelect' : 'MapSelect',
+    });
+    this.scene.pause();
   }
 
   private setAuto(on: boolean) {
@@ -565,7 +593,8 @@ export class BattleScene extends Phaser.Scene {
       ]);
       items.push([stageCount > 1 ? 'Bölüm Seç' : 'Harita Seç', pickStage]);
       items.push(['Takım Seç', () => this.scene.start('Select', { team: this.teamIds })]);
-      items.push(['Ana Menü', () => this.scene.start('Menu')])
+      items.push(['Ana Menü', () => this.scene.start('Menu')]);
+
 
 
       const gap = 230;

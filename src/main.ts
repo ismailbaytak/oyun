@@ -16,6 +16,7 @@ import { CharacterScene } from './scenes/CharacterScene';
 import { LevelScene } from './scenes/LevelScene';
 import { WorkshopScene } from './scenes/WorkshopScene';
 import { SettingsScene } from './scenes/SettingsScene';
+import { PauseScene } from './scenes/PauseScene';
 
 installTextDefaults();
 
@@ -36,6 +37,7 @@ const game = new Phaser.Game({
     MapSelectScene,
     StageSelectScene,
     BattleScene,
+    PauseScene,
     InventoryScene,
     CharacterScene,
     WorkshopScene,
@@ -49,7 +51,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
   game.scene.getScenes(false).forEach((scene) => {
     const key = scene.scene.key;
     scene.events.on(Phaser.Scenes.Events.CREATE, () => {
-      if (key === 'Preload') return;
+      if (key === 'Preload' || key === 'Pause') return;
       if (key !== 'Battle') addBackground(scene, 'menu');
       playMusic(key === 'Battle' ? 'battle' : 'menu');
       scene.cameras.main.fadeIn(250, 10, 10, 30);

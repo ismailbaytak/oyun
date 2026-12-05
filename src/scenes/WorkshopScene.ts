@@ -29,7 +29,8 @@ import { createButton } from '../ui/button';
 import { addGoldBadge } from '../ui/gold';
 import { TILE_SIZE, drawItemTile } from '../ui/itemTile';
 import { addPanel, addTitle } from '../ui/panel';
-import type { EquipSlot } from '../battle/types';
+import type { EquipSlot, ItemDef } from '../battle/types';
+
 
 type Filter = 'all' | EquipSlot;
 // İkinci tıklamayla onaylanması gereken işlemler
@@ -59,6 +60,9 @@ export class WorkshopScene extends Phaser.Scene {
   private message = '';
   private pending: Pending | null = null;
   private dynamic: Phaser.GameObjects.GameObject[] = [];
+  private modal: Phaser.GameObjects.Container | null = null;
+  private modalTimer: Phaser.Time.TimerEvent | null = null;
+  private modalTween: Phaser.Tweens.Tween | null = null;
 
   constructor() {
     super('Workshop');
@@ -75,6 +79,9 @@ export class WorkshopScene extends Phaser.Scene {
     this.message = '';
     this.pending = null;
     this.dynamic = [];
+    this.modal = null;
+    this.modalTimer = null;
+    this.modalTween = null;
 
     addTitle(this, 'Ekipman İşlemleri', 36);
     addPanel(this, 410, 375, 760, 500);
@@ -323,7 +330,110 @@ export class WorkshopScene extends Phaser.Scene {
       ).setAlpha(totals.count > 0 ? 1 : 0.5),
     );
   }
+  // Geliştirme sonucunu ortada bir pencerede gösterir; 3 sn sonra kendiliğinden kapanır
+  private showUpgradeModal(
+    kind: 'success' | 'destroyed' | 'fail',
+    item: ItemDef,
+    inst: EquipInstance,
+    cost: number,
+  ) {
+    this.closeModal();
 
+    const ok = kind === 'success';
+    const modal = this.add.container(0, 0).setDepth(100);
+    this.modal = modal;
+
+    // Arkadaki ekranı karartır ve tıklamaları engeller; tıklayınca erken kapanır
+    const dim = this.add.rectangle(640, 360, 1280, 720, 0x05060f, 0.72);
+    dim.setInteractive();
+    dim.on('pointerdown', () => this.closeModal());
+    modal.add(dim);
+
+    modal.add(addPanel(this, 640, 360, 520, 380, 0.97));
+
+    modal.add(
+      this.add
+        .text(640, 214, ok ? 'BAŞARILI!' : 'BAŞARISIZ!', {
+          fontFamily: FONT_TITLE,
+          fontStyle: '700',
+          fontSize: '38px',
+          color: ok ? TEXT.good : TEXT.bad,
+          stroke: '#1a1020',
+          strokeThickness: 5,
+        })
+        .setOrigin(0.5),
+    );
+
+    // Eşya karesi; yok olduysa üstüne çarpı çizilir
+    modal.add(drawItemTile(this, 640, 310, item, inst, { size: 110 }));
+    if (kind === 'destroyed') {
+      const cross = this.add.graphics();
+      cross.lineStyle(7, 0xff6b81, 0.9);
+      cross.lineBetween(590, 260, 690, 360);
+      cross.lineBetween(690, 260, 590, 360);
+      modal.add(cross);
+    }
+
+    const headline = ok
+      ? `${item.name} +${inst.level} oldu!`
+      : kind === 'destroyed'
+        ? `${item.name} +${inst.level} yok oldu!`
+        : 'Geliştirme başarısız oldu, eşya korundu';
+    const detail = ok
+      ? `Yeni bonus: ${formatBonus(bonusAtLevel(item, inst.level))}`
+      : kind === 'destroyed'
+        ? 'Eşya kalıcı olarak yok oldu.'
+        : `Eşya +${inst.level} olarak kaldı.`;
+
+    modal.add(
+      this.add
+        .text(640, 398, headline, {
+          fontSize: '24px',
+          fontStyle: '700',
+          color: ok ? RARITY_COLORS[item.rarity ?? 'common'] : TEXT.bad,
+          align: 'center',
+          wordWrap: { width: 460 },
+        })
+        .setOrigin(0.5),
+    );
+    modal.add(
+      this.add
+        .text(640, 436, detail, {
+          fontSize: '17px',
+          color: '#cccccc',
+          align: 'center',
+          wordWrap: { width: 460 },
+        })
+        .setOrigin(0.5),
+    );
+    modal.add(
+      this.add
+        .text(640, 466, `Harcanan altın: ${fmt(cost)}`, { fontSize: '16px', color: TEXT.accent })
+        .setOrigin(0.5),
+    );
+
+    // 3 saniyelik geri sayım çubuğu
+    modal.add(this.add.rectangle(420, 508, 440, 6, 0x2a2e45).setOrigin(0, 0.5));
+    const bar = this.add.rectangle(420, 508, 440, 6, ok ? 0x7ee8a2 : 0xff8fa0).setOrigin(0, 0.5);
+    modal.add(bar);
+    modal.add(
+      this.add
+        .text(640, 532, 'Kapatmak için tıkla', { fontSize: '13px', color: TEXT.muted })
+        .setOrigin(0.5),
+    );
+
+    this.modalTween = this.tweens.add({ targets: bar, scaleX: 0, duration: 3000, ease: 'Linear' });
+    this.modalTimer = this.time.delayedCall(3000, () => this.closeModal());
+  }
+
+  private closeModal() {
+    this.modalTimer?.remove(false);
+    this.modalTimer = null;
+    this.modalTween?.stop();
+    this.modalTween = null;
+    this.modal?.destroy();
+    this.modal = null;
+  }
   private drawDetail(save: SaveData) {
     const inst = this.selectedUid
       ? save.equipment.find((e) => e.uid === this.selectedUid)
@@ -426,7 +536,7 @@ export class WorkshopScene extends Phaser.Scene {
         this.add.text(
           840,
           422,
-          'Dikkat: geliştirme başarısız olabilir ve başarısızlıkta eşya yok olabilir.',
+          'Dikkat: geliştirme başarısız olursa eşya yok olur.',
           { fontSize: '14px', color: TEXT.bad, wordWrap: { width: 390 } },
         ),
       );
@@ -444,20 +554,30 @@ export class WorkshopScene extends Phaser.Scene {
         500,
         upgradeLabel,
         () => {
-          // Riskli denemede önce uyar (oranlar gösterilmez), ikinci tıklamada dene
-          if (canUpgrade && upgradeOdds(plus + 1).destroy > 0 && !confirmingUpgrade) {
+          // Başarısızlık ihtimali olan denemede önce uyar, ikinci tıklamada dene
+          const odds = upgradeOdds(plus + 1);
+          if (canUpgrade && odds.success < 1 && odds.destroy > 0 && !confirmingUpgrade) {
             this.pending = { kind: 'upgrade', uid: inst.uid };
-            this.message = 'Dikkat: başarısız olursa eşya yok olabilir. Denemek için tekrar bas';
+            this.message = 'Dikkat: başarısız olursa eşya yok olur. Denemek için tekrar bas';
             this.render(true);
             return;
           }
 
           const result = upgrade(inst.uid);
           this.message = result.message;
-          if (result.outcome === 'success') sfx('upgrade');
-          else if (result.outcome === 'fail') sfx('miss');
-          else sfx(result.outcome === 'destroyed' ? 'death' : 'error');
-          if (result.outcome === 'destroyed') this.selectedUid = null;
+          if (result.outcome === 'success') {
+            sfx('upgrade');
+            this.showUpgradeModal('success', item, { ...inst, level: plus + 1 }, cost ?? 0);
+          } else if (result.outcome === 'destroyed') {
+            sfx('death');
+            this.selectedUid = null;
+            this.showUpgradeModal('destroyed', item, inst, cost ?? 0);
+          } else if (result.outcome === 'fail') {
+            sfx('miss');
+            this.showUpgradeModal('fail', item, inst, cost ?? 0);
+          } else {
+            sfx('error');
+          }
           this.render();
         },
         22,
