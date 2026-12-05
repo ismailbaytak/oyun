@@ -6,6 +6,7 @@ import {
   RARITY_LABELS,
   SLOTS,
   SLOT_LABELS,
+  STAT_LABELS,
   bonusAtLevel,
   equip,
   findOwner,
@@ -20,16 +21,32 @@ import { loadSave } from '../save';
 import type { SaveData } from '../save';
 import { COLORS, TEXT } from '../theme';
 import { createButton } from '../ui/button';
+import { drawEmptySlot, drawItemTile } from '../ui/itemTile';
 import { addPanel, addTitle } from '../ui/panel';
-import type { EquipSlot } from '../battle/types';
+import type { EquipSlot, ItemDef, StatBonus } from '../battle/types';
 
-const MAX_LIST = 8;
+const COLS = 4;
+const PER_PAGE = COLS * 3;
+const TILE = 80;
+const GAP = 10;
+const GRID_X0 = 640 - (COLS * TILE + (COLS - 1) * GAP) / 2 + TILE / 2;
+const GRID_Y0 = 325;
+const SLOT_TILE = 76;
+const BASE_HINT = 'Bir eşyaya tıkla: detayları sağda görünür';
+const STAT_KEYS: (keyof StatBonus)[] = ['maxHp', 'atk', 'def', 'spd'];
+
+// Ekipman bebeği üzerindeki slot konumları (sol panelde)
+const SLOT_POS: Record<EquipSlot, { x: number; y: number }> = {
+  weapon: { x: 95, y: 345 },
+  armor: { x: 365, y: 345 },
+  accessory: { x: 230, y: 480 },
+};
 
 export class CharacterScene extends Phaser.Scene {
   private charId = '';
   private slot: EquipSlot = 'weapon';
   private selectedUid: string | null = null;
-  private listPage = 0;
+  private page = 0;
   private message = '';
   private dynamic: Phaser.GameObjects.GameObject[] = [];
 
@@ -44,7 +61,7 @@ export class CharacterScene extends Phaser.Scene {
   create() {
     this.slot = 'weapon';
     this.selectedUid = loadSave().loadouts[this.charId]?.weapon ?? null;
-    this.listPage = 0;
+    this.page = 0;
     this.message = '';
     this.dynamic = [];
 
@@ -70,9 +87,8 @@ export class CharacterScene extends Phaser.Scene {
 
     const save = loadSave();
     this.drawCharacterGrid(save);
-    this.drawStats(save);
-    this.drawSlots(save);
-    this.drawList(save);
+    this.drawDoll(save);
+    this.drawGrid(save);
     this.drawDetail(save);
 
     this.track(
@@ -101,7 +117,7 @@ export class CharacterScene extends Phaser.Scene {
       bg.on('pointerdown', () => {
         this.charId = def.id;
         this.selectedUid = this.equippedUid(save, def.id);
-        this.listPage = 0;
+        this.page = 0;
         this.message = '';
         this.render();
       });
@@ -122,71 +138,95 @@ export class CharacterScene extends Phaser.Scene {
     });
   }
 
-  private drawStats(save: SaveData) {
+  // Sol panel: karakter, üç ekipman slotu ve stat özeti
+  private drawDoll(save: SaveData) {
     const def = getCharacter(this.charId);
     if (!def) return;
+
     const level = getLevelState(save, this.charId).level;
     const base = statsAtLevel(def, level);
-    const b = getLoadoutBonus(this.charId, save);
-
-    const line = (label: string, value: number, bonus?: number) =>
-      `${label}: ${value + (bonus ?? 0)}${bonus ? `  (+${bonus})` : ''}`;
+    const bonus = getLoadoutBonus(this.charId, save);
 
     this.track(
-      this.add.text(60, 250, `${def.name}  Sv ${level}`, { fontSize: '24px', color: '#ffffff' }),
+      this.add
+        .text(230, 252, `${def.name}  Sv ${level}`, {
+          fontSize: '20px',
+          fontStyle: '700',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5),
+    );
+
+    // Karakterin durduğu plaka ve gölge
+    const plate = this.track(this.add.graphics());
+    plate.fillStyle(0x0b0c1e, 0.45);
+    plate.fillRoundedRect(135, 270, 190, 170, 16);
+    plate.fillStyle(0x000000, 0.35);
+    plate.fillEllipse(230, 428, 100, 14);
+    this.track(addPortrait(this, def, 230, 350, 140));
+
+    // Ekipman slotları
+    SLOTS.forEach((slot) => {
+      const { x, y } = SLOT_POS[slot];
+      const uid = this.equippedUid(save, this.charId, slot);
+      const inst = uid ? save.equipment.find((e) => e.uid === uid) : undefined;
+      const item = inst ? getItem(inst.itemId) : undefined;
+      const active = slot === this.slot;
+
+      const objects =
+        item && inst
+          ? drawItemTile(this, x, y, item, inst, { size: SLOT_TILE, selected: active })
+          : drawEmptySlot(this, x, y, slot, { size: SLOT_TILE, selected: active });
+      objects.forEach((o) => this.track(o));
+
+      this.track(
+        this.add
+          .text(x, y + SLOT_TILE / 2 + 12, SLOT_LABELS[slot].toLocaleUpperCase('tr-TR'), {
+            fontSize: '12px',
+            fontStyle: '700',
+            color: active ? TEXT.accent : TEXT.muted,
+          })
+          .setOrigin(0.5),
+      );
+
+      const hit = this.track(this.add.rectangle(x, y, SLOT_TILE, SLOT_TILE, 0xffffff, 0.001));
+      hit.setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => {
+        sfx('click');
+        this.slot = slot;
+        this.selectedUid = uid;
+        this.page = 0;
+        this.message = '';
+        this.render();
+      });
+    });
+
+    // Stat özeti: ekipman bonusu parantez içinde
+    const cell = (label: string, value: number, extra?: number) =>
+      `${label} ${value + (extra ?? 0)}${extra ? ` (+${extra})` : ''}`;
+    const style = { fontSize: '16px', color: '#cccccc', lineSpacing: 6 };
+    this.track(
+      this.add.text(
+        62,
+        551,
+        [cell('Can', base.maxHp, bonus.maxHp), cell('Savunma', base.def, bonus.def)],
+        style,
+      ),
     );
     this.track(
       this.add.text(
-        60,
-        286,
-        [
-          line('Can', base.maxHp, b.maxHp),
-          line('Saldırı', base.atk, b.atk),
-          line('Savunma', base.def, b.def),
-          line('Hız', base.spd, b.spd),
-        ],
-        { fontSize: '18px', color: '#cccccc', lineSpacing: 6 },
+        235,
+        551,
+        [cell('Saldırı', base.atk, bonus.atk), cell('Hız', base.spd, bonus.spd)],
+        style,
       ),
     );
   }
 
-  private drawSlots(save: SaveData) {
-    SLOTS.forEach((slot, i) => {
-      const y = 440 + i * 52;
-      const active = slot === this.slot;
-      const uid = this.equippedUid(save, this.charId, slot);
-      const inst = uid ? save.equipment.find((e) => e.uid === uid) : undefined;
-      const item = inst ? getItem(inst.itemId) : undefined;
-
-      const bg = this.track(
-        this.add
-          .rectangle(230, y, 340, 44, active ? COLORS.cardSelected : COLORS.card)
-          .setStrokeStyle(active ? 3 : 2, active ? COLORS.accent : COLORS.border),
-      );
-      bg.setInteractive({ useHandCursor: true });
-      bg.on('pointerdown', () => {
-        this.slot = slot;
-        this.selectedUid = this.equippedUid(save, this.charId, slot);
-        this.listPage = 0;
-        this.message = '';
-        this.render();
-      });
-
-      const label = item && inst ? `${item.name} +${inst.level}` : '—';
-      this.track(
-        this.add
-          .text(70, y, `${SLOT_LABELS[slot]}: ${label}`, {
-            fontSize: '18px',
-            color: item ? RARITY_COLORS[item.rarity ?? 'common'] : '#888888',
-          })
-          .setOrigin(0, 0.5),
-      );
-    });
-  }
-
-  private drawList(save: SaveData) {
+  // Orta panel: seçili yuvaya ait eşyalar, kare kare
+  private drawGrid(save: SaveData) {
     this.track(
-      this.add.text(440, 250, `${SLOT_LABELS[this.slot]} envanteri`, {
+      this.add.text(445, 250, `${SLOT_LABELS[this.slot]} envanteri`, {
         fontSize: '20px',
         color: '#ffffff',
       }),
@@ -201,48 +241,9 @@ export class CharacterScene extends Phaser.Scene {
           b.level - a.level,
       );
 
-    const pages = Math.max(1, Math.ceil(list.length / MAX_LIST));
-    this.listPage = Math.min(this.listPage, pages - 1);
-
-    if (pages > 1) {
-      this.track(
-        createButton(
-          this,
-          700,
-          252,
-          '<',
-          () => {
-            this.listPage = Math.max(0, this.listPage - 1);
-            this.render();
-          },
-          18,
-          40,
-        ),
-      );
-      this.track(
-        this.add
-          .text(745, 252, `${this.listPage + 1}/${pages}`, { fontSize: '16px', color: TEXT.muted })
-          .setOrigin(0.5),
-      );
-      this.track(
-        createButton(
-          this,
-          790,
-          252,
-          '>',
-          () => {
-            this.listPage = Math.min(pages - 1, this.listPage + 1);
-            this.render();
-          },
-          18,
-          40,
-        ),
-      );
-    }
-
     if (list.length === 0) {
       this.track(
-        this.add.text(440, 290, 'Bu yuva için eşyan yok.\nTaş Mağara bölümlerinden kazan.', {
+        this.add.text(445, 300, 'Bu yuva için eşyan yok.\nTaş Mağara bölümlerinden kazan.', {
           fontSize: '16px',
           color: '#aaaaaa',
           lineSpacing: 6,
@@ -251,60 +252,105 @@ export class CharacterScene extends Phaser.Scene {
       return;
     }
 
+    const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    this.page = Math.min(this.page, pages - 1);
     const charLevel = getLevelState(save, this.charId).level;
-    const visible = list.slice(this.listPage * MAX_LIST, (this.listPage + 1) * MAX_LIST);
 
-    visible.forEach((inst, i) => {
+    const hint = this.track(
+      this.add.text(640, 540, BASE_HINT, { fontSize: '13px', color: TEXT.muted }).setOrigin(0.5),
+    );
+
+    list.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((inst, i) => {
       const item = getItem(inst.itemId);
       if (!item) return;
-      const y = 305 + i * 38;
-      const selected = inst.uid === this.selectedUid;
+
+      const x = GRID_X0 + (i % COLS) * (TILE + GAP);
+      const y = GRID_Y0 + Math.floor(i / COLS) * (TILE + GAP);
+      const owner = findOwner(save, inst.uid);
       const reqOk = item.itemLevel === undefined || charLevel >= item.itemLevel;
 
-      const bg = this.track(
-        this.add
-          .rectangle(640, y, 400, 34, selected ? COLORS.cardSelected : COLORS.card)
-          .setStrokeStyle(selected ? 3 : 1, selected ? COLORS.accent : COLORS.border),
+      drawItemTile(this, x, y, item, inst, {
+        size: TILE,
+        selected: inst.uid === this.selectedUid,
+        equipped: owner !== undefined,
+        levelWarn: !reqOk,
+      }).forEach((o) => this.track(o));
+
+      const ownerName = owner ? getCharacter(owner)?.name : undefined;
+      const hit = this.track(this.add.rectangle(x, y, TILE, TILE, 0xffffff, 0.001));
+      hit.setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () =>
+        hint.setText(
+          `${item.name} +${inst.level}  |  Sv ${item.itemLevel ?? '-'}${ownerName ? `  |  Takılı: ${ownerName}` : ''}`,
+        ),
       );
-      bg.setInteractive({ useHandCursor: true });
-      bg.on('pointerdown', () => {
+      hit.on('pointerout', () => hint.setText(BASE_HINT));
+      hit.on('pointerdown', () => {
+        sfx('click');
         this.selectedUid = inst.uid;
         this.message = '';
         this.render();
       });
+    });
 
+    if (pages > 1) {
+      this.track(
+        createButton(
+          this,
+          585,
+          568,
+          '<',
+          () => {
+            this.page = Math.max(0, this.page - 1);
+            this.render();
+          },
+          16,
+          40,
+        ),
+      );
       this.track(
         this.add
-          .text(452, y, `${item.name} +${inst.level}`, {
-            fontSize: '18px',
-            color: RARITY_COLORS[item.rarity ?? 'common'],
-          })
-          .setOrigin(0, 0.5),
+          .text(640, 568, `${this.page + 1}/${pages}`, { fontSize: '16px', color: TEXT.muted })
+          .setOrigin(0.5),
       );
-      if (item.itemLevel !== undefined) {
-        this.track(
-          this.add
-            .text(716, y, `Sv ${item.itemLevel}`, {
-              fontSize: '14px',
-              fontStyle: '700',
-              color: reqOk ? TEXT.muted : TEXT.bad,
-            })
-            .setOrigin(1, 0.5),
-        );
-      }
-
-      const owner = findOwner(save, inst.uid);
-      if (owner) {
-        const tag = owner === this.charId ? '[Takılı]' : `[${getCharacter(owner)?.name ?? '?'}]`;
-        this.track(
-          this.add
-            .text(828, y, tag, { fontSize: '14px', color: '#aaaaaa' })
-            .setOrigin(1, 0.5),
-        );
-      }
-    });
+      this.track(
+        createButton(
+          this,
+          695,
+          568,
+          '>',
+          () => {
+            this.page = Math.min(pages - 1, this.page + 1);
+            this.render();
+          },
+          16,
+          40,
+        ),
+      );
+    }
   }
 
+  // Seçili eşya takılırsa, bu yuvadaki mevcut eşyaya göre stat değişimi
+  private compare(save: SaveData, item: ItemDef, plus: number): { up: string[]; down: string[] } {
+    const currentUid = this.equippedUid(save);
+    const currentInst = currentUid ? save.equipment.find((e) => e.uid === currentUid) : undefined;
+    const currentItem = currentInst ? getItem(currentInst.itemId) : undefined;
+
+    const next = bonusAtLevel(item, plus);
+    const current: StatBonus =
+      currentItem && currentInst ? bonusAtLevel(currentItem, currentInst.level) : {};
+
+    const up: string[] = [];
+    const down: string[] = [];
+    for (const key of STAT_KEYS) {
+      const delta = (next[key] ?? 0) - (current[key] ?? 0);
+      if (delta > 0) up.push(`${STAT_LABELS[key]} +${delta}`);
+      else if (delta < 0) down.push(`${STAT_LABELS[key]} ${delta}`);
+    }
+    return { up, down };
+  }
+
+  // Sağ panel: seçili eşyanın detayı ve tak/çıkar
   private drawDetail(save: SaveData) {
     const inst = this.selectedUid
       ? save.equipment.find((e) => e.uid === this.selectedUid)
@@ -314,7 +360,12 @@ export class CharacterScene extends Phaser.Scene {
 
     if (!inst || !item || !slot) {
       this.track(
-        this.add.text(880, 250, 'Listeden bir eşya seç', { fontSize: '18px', color: '#aaaaaa' }),
+        this.add.text(
+          880,
+          260,
+          `${SLOT_LABELS[this.slot]} slotu boş.\nOrtadaki listeden bir eşya seç.`,
+          { fontSize: '17px', color: '#aaaaaa', lineSpacing: 6 },
+        ),
       );
       return;
     }
@@ -324,23 +375,39 @@ export class CharacterScene extends Phaser.Scene {
     const charLevel = getLevelState(save, this.charId).level;
     const owner = findOwner(save, inst.uid);
     const mine = owner === this.charId;
+    const ownerName = owner ? getCharacter(owner)?.name : undefined;
 
+    // Büyük eşya karesi ve temel bilgiler
+    drawItemTile(this, 925, 297, item, inst, { size: 90, equipped: owner !== undefined }).forEach(
+      (o) => this.track(o),
+    );
     this.track(
-      this.add.text(880, 250, `${item.name} +${plus}`, {
-        fontSize: '24px',
+      this.add.text(985, 250, `${item.name} +${plus}`, {
+        fontSize: '20px',
+        fontStyle: '700',
         color: RARITY_COLORS[rarity],
+        wordWrap: { width: 255 },
       }),
     );
     this.track(
       this.add.text(
-        880,
-        288,
+        985,
+        284,
         [
-          `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]} | Eşya Sv ${item.itemLevel ?? '-'}`,
-          `Bonus: ${formatBonus(bonusAtLevel(item, plus))}`,
+          `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]}`,
+          `Eşya seviyesi: ${item.itemLevel ?? '-'}`,
+          ownerName ? `Takılı: ${ownerName}` : 'Takılı değil',
         ],
-        { fontSize: '16px', color: '#cccccc', lineSpacing: 8, wordWrap: { width: 340 } },
+        { fontSize: '15px', color: '#cccccc', lineSpacing: 4 },
       ),
+    );
+
+    this.track(
+      this.add.text(880, 362, `Bonus: ${formatBonus(bonusAtLevel(item, plus))}`, {
+        fontSize: '16px',
+        color: '#e6e6f0',
+        wordWrap: { width: 340 },
+      }),
     );
 
     // Karakter seviyesi şartı
@@ -348,7 +415,7 @@ export class CharacterScene extends Phaser.Scene {
       const ok = charLevel >= item.itemLevel;
       const who = getCharacter(this.charId)?.name ?? '';
       this.track(
-        this.add.text(880, 366, `Gerekli seviye: ${item.itemLevel}  (${who} Sv ${charLevel})`, {
+        this.add.text(880, 410, `Gerekli seviye: ${item.itemLevel}  (${who} Sv ${charLevel})`, {
           fontSize: '16px',
           color: ok ? TEXT.good : TEXT.bad,
           wordWrap: { width: 340 },
@@ -356,11 +423,41 @@ export class CharacterScene extends Phaser.Scene {
       );
     }
 
+    // Takılırsa ne değişir
+    if (!mine) {
+      const { up, down } = this.compare(save, item, plus);
+      let y = 440;
+      if (up.length > 0) {
+        const line = this.track(
+          this.add.text(880, y, `Artar: ${up.join(', ')}`, {
+            fontSize: '15px',
+            color: TEXT.good,
+            wordWrap: { width: 340 },
+          }),
+        );
+        y += line.height + 4;
+      }
+      if (down.length > 0) {
+        this.track(
+          this.add.text(880, y, `Azalır: ${down.join(', ')}`, {
+            fontSize: '15px',
+            color: TEXT.bad,
+            wordWrap: { width: 340 },
+          }),
+        );
+      }
+      if (up.length === 0 && down.length === 0) {
+        this.track(
+          this.add.text(880, y, 'Mevcut eşyayla aynı bonus', { fontSize: '15px', color: TEXT.muted }),
+        );
+      }
+    }
+
     this.track(
       createButton(
         this,
         1055,
-        505,
+        520,
         mine ? 'Çıkar' : 'Tak',
         () => {
           if (mine) {
@@ -384,10 +481,10 @@ export class CharacterScene extends Phaser.Scene {
       createButton(
         this,
         1055,
-        565,
+        570,
         'Ekipman İşlemleri',
         () => this.scene.start('Workshop', { uid: inst.uid }),
-        17,
+        15,
         180,
       ),
     );

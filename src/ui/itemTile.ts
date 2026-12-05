@@ -61,7 +61,8 @@ function drawItemIcon(g: Phaser.GameObjects.Graphics, slot: string, color: numbe
 
 export interface TileOptions {
   selected?: boolean;
-  equipped?: boolean;
+  equipped?: boolean; // başka/aynı karakterde takılıysa "E" rozeti
+  levelWarn?: boolean; // eşya seviyesi şartı karşılanmıyorsa seviye yazısı kırmızı olur
   size?: number;
 }
 
@@ -100,7 +101,7 @@ export function drawItemTile(
       scene.add.text(left + 6 * s, top + 5 * s, `Sv${item.itemLevel}`, {
         fontSize: `${Math.round(13 * s)}px`,
         fontStyle: '700',
-        color: TEXT.muted,
+        color: opts.levelWarn ? TEXT.bad : TEXT.muted,
       }),
     );
   }
@@ -140,4 +141,31 @@ export function drawItemTile(
   }
 
   return objects;
+}
+
+// Boş ekipman slotu: yuvanın soluk silüeti
+export function drawEmptySlot(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  slot: string,
+  opts: { size?: number; selected?: boolean } = {},
+): Phaser.GameObjects.GameObject[] {
+  const size = opts.size ?? TILE_SIZE;
+  const s = size / TILE_SIZE;
+  const left = x - size / 2;
+  const top = y - size / 2;
+
+  const bg = scene.add.graphics();
+  bg.fillStyle(0x0b0c1e, 0.7);
+  bg.fillRoundedRect(left, top, size, size, 10);
+  bg.lineStyle(opts.selected ? 4 : 2, opts.selected ? COLORS.accent : COLORS.border, opts.selected ? 1 : 0.7);
+  bg.strokeRoundedRect(left, top, size, size, 10);
+
+  const icon = scene.add.graphics({ x, y: y - 2 * s });
+  icon.setScale(s);
+  icon.setAlpha(0.28);
+  drawItemIcon(icon, slot, 0x8b8fbf);
+
+  return [bg, icon];
 }
