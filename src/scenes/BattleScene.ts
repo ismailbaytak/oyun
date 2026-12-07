@@ -1,21 +1,48 @@
 import Phaser from 'phaser';
-import { Battle } from '../battle/Battle';
-//import { chooseAiAction } from '../battle/ai';
-import { STATUS_LABELS } from '../battle/status';
 import { sfx, statusSfx } from '../audio';
-import { UnitSprite } from '../gfx/UnitSprite';
-import { createButton } from '../ui/button';
-import { addBackground } from '../gfx/backgrounds';
-import { FONT_TITLE } from '../theme';
+import { Battle } from '../battle/Battle';
 import { chooseAiAction, chooseAutoAction } from '../battle/ai';
-import { AutoButton } from '../ui/AutoButton';
-import { FIRST_CLEAR_BONUS } from '../leveling';
-import { getLevelState } from '../progression';
+import { STATUS_LABELS } from '../battle/status';
+import { battleStartData, pickerScene } from '../battle/target';
+import {
+  createUnit,
+  getCharacter,
+  getItem,
+  getMap,
+  getMaps,
+  getStageCount,
+  getStageWaves,
+  rollDrops,
+  rollExpFruits,
+  rollGold,
+  rollItemDrops,
+} from '../data';
+import { getDungeon, recordDungeonClear, rollDungeonLoot } from '../dungeons';
 import { autoSellDrops, getLoadoutBonus } from '../equipment';
-import { createUnit, getCharacter, getItem, getMap, getMaps, getStageCount, getStageWaves, rollDrops, rollExpFruits, rollGold, rollItemDrops } from '../data';
-import { addGold, addItems, getStageProgress, loadSave, recordClear, recordStageClear } from '../save';
+import { addBackground } from '../gfx/backgrounds';
+import { UnitSprite } from '../gfx/UnitSprite';
+import { FIRST_CLEAR_BONUS } from '../leveling';
+import { getLevelState, getStars } from '../progression';
+import {
+  addGold,
+  addItems,
+  getStageProgress,
+  loadSave,
+  recordClear,
+  recordStageClear,
+} from '../save';
+import { FONT_TITLE } from '../theme';
+import { AutoButton } from '../ui/AutoButton';
+import { createButton } from '../ui/button';
 import { PauseButton } from '../ui/PauseButton';
-import type { ActionResult, SkillDef, TurnStart, Unit } from '../battle/types';
+import type {
+  ActionResult,
+  BattleTarget,
+  DungeonDef,
+  SkillDef,
+  TurnStart,
+  Unit,
+} from '../battle/types';
 
 interface UnitView {
   unit: Unit;
@@ -47,8 +74,9 @@ export class BattleScene extends Phaser.Scene {
   private targetIds: string[] = [];
   private teamIds: string[] = [];
   private mapId = '';
-  private waveIndex = 0;
   private stage = 1;
+  private dungeonId: string | null = null;
+  private waveIndex = 0;
   private carryHp: Record<string, number> = {};
   private auto = false;
   private autoBtn!: AutoButton;
@@ -61,14 +89,27 @@ export class BattleScene extends Phaser.Scene {
     team?: string[];
     mapId?: string;
     stage?: number;
+    dungeonId?: string;
     wave?: number;
     hp?: Record<string, number>;
   }) {
-    this.teamIds = data?.team ?? ['knight', 'mage', 'healer'];
+    this.teamIds = data?.team ?? ['knight', 'mage', 'archer'];
     this.mapId = data?.mapId ?? getMaps()[0].id;
     this.stage = data?.stage ?? 1;
+    this.dungeonId = data?.dungeonId ?? null;
     this.waveIndex = data?.wave ?? 0;
     this.carryHp = data?.hp ?? {};
+  }
+
+  private get dungeon(): DungeonDef | undefined {
+    return this.dungeonId ? getDungeon(this.dungeonId) : undefined;
+  }
+
+  // Bu savaşın nereye ait olduğu (seçim ekranlarına dönüş ve yeniden başlatma için)
+  private currentTarget(): BattleTarget {
+    return this.dungeonId
+      ? { kind: 'dungeon', dungeonId: this.dungeonId }
+      : { kind: 'map', mapId: this.mapId, stage: this.stage };
   }
 
   create() {
@@ -79,34 +120,39 @@ export class BattleScene extends Phaser.Scene {
     this.currentActorId = null;
     this.targetIds = [];
 
+    const dungeon = this.dungeon;
     const map = getMap(this.mapId) ?? getMaps()[0];
-    addBackground(this, map.background ?? 'plains');
+    const waves = dungeon ? dungeon.waves : getStageWaves(map, this.stage);
+    if (waves.length === 0) throw new Error('Savaş için dalga tanımı yok');
+
+    addBackground(this, dungeon?.background ?? map.background ?? 'plains');
     this.add.rectangle(640, 0, 1280, 112, 0x000000, 0.4).setOrigin(0.5, 0);
     this.add.rectangle(640, 720, 1280, 110, 0x000000, 0.45).setOrigin(0.5, 1);
 
-    const waves = getStageWaves(map, this.stage);
-    if (waves.length === 0) throw new Error(`Bölüm tanımlı değil: ${map.id} / ${this.stage}`);
     const save = loadSave();
+    const isBossWave = !!dungeon && this.waveIndex === waves.length - 1;
+    // Düşman seviyesi: haritada bölüm numarası, zindanda zindan seviyesi (boss'ta bonus)
+    const enemyLevel = dungeon
+      ? dungeon.enemyLevel + (isBossWave ? (dungeon.bossLevelBonus ?? 0) : 0)
+      : this.stage;
 
     const playerUnits = this.teamIds.map((id, i) => {
       const level = getLevelState(save, id).level;
-      const unit = createUnit(id, `p${i + 1}`, 'player', getLoadoutBonus(id), level);
+      const unit = createUnit(id, `p${i + 1}`, 'player', getLoadoutBonus(id), level, getStars(save, id));
       const carried = this.carryHp[unit.id];
       if (carried !== undefined) unit.hp = carried;
       return unit;
     });
-    // Düşman seviyesi bölüm numarasına eşittir
     const enemyUnits = waves[this.waveIndex].map((id, i) =>
-      createUnit(id, `e${i + 1}`, 'enemy', {}, this.stage),
+      createUnit(id, `e${i + 1}`, 'enemy', {}, enemyLevel),
     );
     this.battle = new Battle([...playerUnits, ...enemyUnits]);
 
-    this.add.text(
-      20,
-      14,
-      `${map.name} - Bölüm ${this.stage} - Dalga ${this.waveIndex + 1}/${waves.length}`,
-      { fontSize: '16px', color: '#aaaaaa' },
-    );
+    const label = dungeon
+      ? `${dungeon.name} - Dalga ${this.waveIndex + 1}/${waves.length}${isBossWave ? ' (BOSS)' : ''}`
+      : `${map.name} - Bölüm ${this.stage} - Dalga ${this.waveIndex + 1}/${waves.length}`;
+    this.add.text(20, 14, label, { fontSize: '16px', color: '#aaaaaa' });
+
     this.info = this.add
       .text(640, 40, '', {
         fontFamily: FONT_TITLE,
@@ -118,19 +164,10 @@ export class BattleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.orderText = this.add
-      .text(640, 85, '', {
-        fontSize: '16px',
-        color: '#ffffff',
-        align: 'center',
-      })
+      .text(640, 80, '', { fontSize: '18px', color: '#aaaaaa' })
       .setOrigin(0.5);
-
     this.hint = this.add
-      .text(640, 625, '', {
-        fontSize: '16px',
-        color: '#ffd166',
-        align: 'center',
-      })
+      .text(640, 640, '', { fontSize: '18px', color: '#cccccc' })
       .setOrigin(0.5);
 
     // Oto savaş düğmesi (durum dalgalar arasında korunur)
@@ -147,6 +184,7 @@ export class BattleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-A', onAutoKey);
     });
+
     // Duraklat düğmesi ve ESC kısayolu
     const pauseBtn = new PauseButton(this, 1128, 64, () => this.pauseBattle());
     this.add.existing(pauseBtn);
@@ -160,6 +198,30 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.spawnViews();
+
+    // Boss dalgasında kısa bir başlık
+    if (isBossWave) {
+      const bossName = getCharacter(waves[this.waveIndex][0])?.name ?? 'Boss';
+      const banner = this.add
+        .text(640, 150, `BOSS: ${bossName}`, {
+          fontFamily: FONT_TITLE,
+          fontStyle: '700',
+          fontSize: '40px',
+          color: '#ff8fa0',
+          stroke: '#1a1020',
+          strokeThickness: 6,
+        })
+        .setOrigin(0.5)
+        .setDepth(20);
+      this.tweens.add({
+        targets: banner,
+        alpha: 0,
+        delay: 1500,
+        duration: 800,
+        onComplete: () => banner.destroy(),
+      });
+    }
+
     this.startTurn();
   }
 
@@ -181,7 +243,7 @@ export class BattleScene extends Phaser.Scene {
 
         const visual = new UnitSprite(this, def, x, y, team);
 
-        // Durum etkileri karakterin yanında, savaş alanının ortasına doğru değil dışına yazılır
+        // Durum etkileri karakterin yanında, dışa doğru yazılır
         const statusText = this.add
           .text(team === 'player' ? x - 62 : x + 62, y, '', {
             fontSize: '14px',
@@ -286,12 +348,11 @@ export class BattleScene extends Phaser.Scene {
       this.playForActor(actor, actor.team === 'player' ? 650 : 800);
     }
   }
+
   // Yapay zeka bir hamle yapar: düşmanlar için rastgele, oto modundaki oyuncular için puanlı seçim
   private playForActor(actor: Unit, delay: number) {
     this.busy = true;
-    this.info.setText(
-      `${actor.name} hamle yapıyor...${actor.team === 'player' ? ' (oto)' : ''}`,
-    );
+    this.info.setText(`${actor.name} hamle yapıyor...${actor.team === 'player' ? ' (oto)' : ''}`);
 
     this.time.delayedCall(delay, () => {
       // Bekleme sırasında oto kapatıldıysa menüyü göster
@@ -308,40 +369,7 @@ export class BattleScene extends Phaser.Scene {
       this.execute(choice.skillId, choice.targetId);
     });
   }
-  // Savaşı dondurup duraklatma menüsünü üstüne açar
-  private pauseBattle() {
-    if (this.battle.winner || this.scene.isPaused()) return;
 
-    const map = getMap(this.mapId) ?? getMaps()[0];
-    const waveCount = getStageWaves(map, this.stage).length;
-
-    this.scene.launch('Pause', {
-      team: this.teamIds,
-      mapId: map.id,
-      stage: this.stage,
-      title: `${map.name} - Bölüm ${this.stage} - Dalga ${this.waveIndex + 1}/${waveCount}`,
-      pickScene: getStageCount(map) > 1 ? 'StageSelect' : 'MapSelect',
-    });
-    this.scene.pause();
-  }
-
-  private setAuto(on: boolean) {
-    this.auto = on;
-    this.registry.set('autoBattle', on);
-    this.autoBtn.setAuto(on);
-    this.hint.setText('');
-
-    // Oyuncunun seçim yapmasını beklediği bir anda açıldıysa hemen oynat
-    if (!on || this.busy || !this.currentActorId || this.battle.winner) return;
-    const actor = this.battle.units.find((u) => u.id === this.currentActorId);
-    if (!actor || actor.team !== 'player') return;
-
-    this.clearMenu();
-    this.pendingSkill = null;
-    this.targetIds = [];
-    this.refreshStrokes();
-    this.playForActor(actor, 350);
-  }
   private execute(skillId: string, targetId?: string) {
     this.busy = true;
     this.clearMenu();
@@ -420,6 +448,39 @@ export class BattleScene extends Phaser.Scene {
     if (this.busy || !this.pendingSkill) return;
     if (!this.targetIds.includes(unit.id)) return;
     this.execute(this.pendingSkill.id, unit.id);
+  }
+
+  // Savaşı dondurup duraklatma menüsünü üstüne açar
+  private pauseBattle() {
+    if (this.battle.winner || this.scene.isPaused()) return;
+
+    const dungeon = this.dungeon;
+    const map = getMap(this.mapId) ?? getMaps()[0];
+    const waveCount = dungeon ? dungeon.waves.length : getStageWaves(map, this.stage).length;
+    const title = dungeon
+      ? `${dungeon.name} - Dalga ${this.waveIndex + 1}/${waveCount}`
+      : `${map.name} - Bölüm ${this.stage} - Dalga ${this.waveIndex + 1}/${waveCount}`;
+
+    this.scene.launch('Pause', { team: this.teamIds, title, target: this.currentTarget() });
+    this.scene.pause();
+  }
+
+  private setAuto(on: boolean) {
+    this.auto = on;
+    this.registry.set('autoBattle', on);
+    this.autoBtn.setAuto(on);
+    this.hint.setText('');
+
+    // Oyuncunun seçim yapmasını beklediği bir anda açıldıysa hemen oynat
+    if (!on || this.busy || !this.currentActorId || this.battle.winner) return;
+    const actor = this.battle.units.find((u) => u.id === this.currentActorId);
+    if (!actor || actor.team !== 'player') return;
+
+    this.clearMenu();
+    this.pendingSkill = null;
+    this.targetIds = [];
+    this.refreshStrokes();
+    this.playForActor(actor, 350);
   }
 
   // ---------- Animasyon ----------
@@ -515,6 +576,13 @@ export class BattleScene extends Phaser.Scene {
       this.floatText(av, STATUS_LABELS[type], '#9bf6ff', 20, 26 * i);
     });
 
+    // Can çalma: kullanıcıya dönen can
+    if (result.selfHeal > 0) {
+      sfx('heal');
+      this.floatText(av, `+${result.selfHeal}`, '#57cc99', 28, 30);
+      av.visual.glow(0x7dffb0);
+    }
+
     // Tüm can çubuklarını ve durum yazılarını güncelle
     this.views.forEach((v) => this.refreshView(v));
   }
@@ -567,17 +635,35 @@ export class BattleScene extends Phaser.Scene {
     this.hint.setText('');
   }
 
+  // Dalga arası: canlı karakterler canının bir kısmını yeniler
+  private nextWaveHp(): Record<string, number> {
+    const hp: Record<string, number> = {};
+    this.battle.units
+      .filter((u) => u.team === 'player')
+      .forEach((u) => {
+        hp[u.id] = u.hp > 0 ? Math.min(u.maxHp, u.hp + Math.round(u.maxHp * WAVE_HEAL)) : 0;
+      });
+    return hp;
+  }
+
+  private addResultButtons(items: [string, () => void][]) {
+    const gap = 230;
+    const startX = 640 - ((items.length - 1) * gap) / 2;
+    items.forEach(([label, action], i) => createButton(this, startX + i * gap, 676, label, action));
+  }
+
   private showResult(playerWon: boolean) {
+    if (this.dungeonId) {
+      this.showDungeonResult(playerWon);
+      return;
+    }
+
     this.orderText.setText('');
     const map = getMap(this.mapId) ?? getMaps()[0];
     const waveCount = getStageWaves(map, this.stage).length;
-    const stageCount = getStageCount(map);
-    const hasNext = this.stage < stageCount;
-
-    const pickStage = () =>
-      stageCount > 1
-        ? this.scene.start('StageSelect', { team: this.teamIds, mapId: map.id })
-        : this.scene.start('MapSelect', { team: this.teamIds });
+    const hasNext = this.stage < getStageCount(map);
+    const target = this.currentTarget();
+    const picker = pickerScene(target);
 
     const addButtons = (withNext: boolean) => {
       const items: [string, () => void][] = [];
@@ -591,15 +677,10 @@ export class BattleScene extends Phaser.Scene {
         withNext ? 'Tekrar Farm' : 'Tekrar Dene',
         () => this.scene.restart({ team: this.teamIds, mapId: map.id, stage: this.stage }),
       ]);
-      items.push([stageCount > 1 ? 'Bölüm Seç' : 'Harita Seç', pickStage]);
-      items.push(['Takım Seç', () => this.scene.start('Select', { team: this.teamIds })]);
+      items.push([picker.label, () => this.scene.start(picker.key, picker.data)]);
+      items.push(['Takım Seç', () => this.scene.start('Select', { target, team: this.teamIds })]);
       items.push(['Ana Menü', () => this.scene.start('Menu')]);
-
-
-
-      const gap = 230;
-      const startX = 640 - ((items.length - 1) * gap) / 2;
-      items.forEach(([label, action], i) => createButton(this, startX + i * gap, 676, label, action));
+      this.addResultButtons(items);
     };
 
     if (!playerWon) {
@@ -613,12 +694,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.waveIndex < waveCount - 1) {
       this.info.setText(`Dalga ${this.waveIndex + 1} temizlendi!`);
       sfx('buff');
-      const hp: Record<string, number> = {};
-      this.battle.units
-        .filter((u) => u.team === 'player')
-        .forEach((u) => {
-          hp[u.id] = u.hp > 0 ? Math.min(u.maxHp, u.hp + Math.round(u.maxHp * WAVE_HEAL)) : 0;
-        });
+      const hp = this.nextWaveHp();
       this.time.delayedCall(1200, () =>
         this.scene.restart({
           team: this.teamIds,
@@ -631,7 +707,6 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    // Bölüm tamamlandı: ödülleri hesapla (ilk tamamlamada bonus), kaydet ve ilerlemeyi aç
     // Bölüm tamamlandı: ödülleri hesapla (ilk tamamlamada bonus), kaydet ve ilerlemeyi aç
     const first = this.stage > getStageProgress(map.id);
     const bonus = first ? FIRST_CLEAR_BONUS : 1;
@@ -655,9 +730,9 @@ export class BattleScene extends Phaser.Scene {
 
     const lines = Object.entries(sale.kept).map(([id, n]) => {
       const item = getItem(id);
-      const label =
+      const itemLabel =
         item?.itemLevel !== undefined ? `${item.name} (Sv ${item.itemLevel})` : (item?.name ?? id);
-      return `${label} x${n}`;
+      return `${itemLabel} x${n}`;
     });
     if (gold > 0) lines.unshift(`Altın: +${gold.toLocaleString('tr-TR')}`);
 
@@ -683,7 +758,85 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     addButtons(hasNext);
+  }
 
+  // Zindan sonucu: ödüller yalnızca zindan temizlenince verilir ve soğuma başlar
+  private showDungeonResult(playerWon: boolean) {
+    const dungeon = this.dungeon;
+    if (!dungeon) return;
 
+    this.orderText.setText('');
+    const target = this.currentTarget();
+    const picker = pickerScene(target);
+    const exitButtons: [string, () => void][] = [
+      [picker.label, () => this.scene.start(picker.key, picker.data)],
+      ['Takım Seç', () => this.scene.start('Select', { target, team: this.teamIds })],
+      ['Ana Menü', () => this.scene.start('Menu')],
+    ];
+
+    if (!playerWon) {
+      this.info.setText('YENİLGİ...');
+      sfx('defeat');
+      this.addResultButtons([
+        ['Tekrar Dene', () => this.scene.restart(battleStartData(this.teamIds, target))],
+        ...exitButtons,
+      ]);
+      return;
+    }
+
+    // Zindan bitmediyse sonraki dalgaya geç
+    if (this.waveIndex < dungeon.waves.length - 1) {
+      const next = this.waveIndex + 1;
+      const isBoss = next === dungeon.waves.length - 1;
+      this.info.setText(isBoss ? 'Boss geliyor...' : `Dalga ${this.waveIndex + 1} temizlendi!`);
+      sfx('buff');
+      const hp = this.nextWaveHp();
+      this.time.delayedCall(1200, () =>
+        this.scene.restart({ team: this.teamIds, dungeonId: dungeon.id, wave: next, hp }),
+      );
+      return;
+    }
+
+    // Zindan temizlendi
+    const loot = rollDungeonLoot(dungeon);
+    const sale = autoSellDrops(loot.items);
+
+    addItems({ ...sale.kept, ...loot.shards });
+    const totalGold = loot.gold + sale.gold;
+    if (totalGold > 0) addGold(totalGold);
+    recordDungeonClear(dungeon);
+
+    this.info.setText('ZİNDAN TAMAMLANDI!');
+    sfx('victory');
+
+    const lines: string[] = [`Altın: +${loot.gold.toLocaleString('tr-TR')}`];
+    for (const [id, n] of Object.entries(sale.kept)) {
+      const item = getItem(id);
+      const itemLabel =
+        item?.itemLevel !== undefined ? `${item.name} (Sv ${item.itemLevel})` : (item?.name ?? id);
+      lines.push(`${itemLabel} x${n}`);
+    }
+    for (const [id, n] of Object.entries(loot.shards)) {
+      lines.push(`${getItem(id)?.name ?? id} x${n}`);
+    }
+
+    const soldCount = Object.values(sale.sold).reduce((a, b) => a + b, 0);
+    if (soldCount > 0) {
+      lines.push(`Otomatik satıldı: ${soldCount} eşya (+${sale.gold.toLocaleString('tr-TR')} altın)`);
+    }
+    if (Object.keys(sale.kept).length + Object.keys(loot.shards).length + soldCount === 0) {
+      lines.push('Bu seferlik eşya ve parça düşmedi.');
+    }
+
+    this.add
+      .text(
+        640,
+        340,
+        ['Kazanılanlar:', ...lines, '', `Zindan ${dungeon.cooldownMinutes} dakika sonra yeniden açılır`],
+        { fontSize: '24px', color: '#ffd166', align: 'center', lineSpacing: 8 },
+      )
+      .setOrigin(0.5);
+
+    this.addResultButtons(exitButtons);
   }
 }

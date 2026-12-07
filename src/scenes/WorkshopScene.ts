@@ -28,6 +28,7 @@ import { COLORS, FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import { addGoldBadge } from '../ui/gold';
 import { TILE_SIZE, drawItemTile } from '../ui/itemTile';
+import { CLASS_LABELS } from '../classes';
 import { addPanel, addTitle } from '../ui/panel';
 import type { EquipSlot, ItemDef } from '../battle/types';
 
@@ -86,7 +87,7 @@ export class WorkshopScene extends Phaser.Scene {
     addTitle(this, 'Ekipman İşlemleri', 36);
     addPanel(this, 410, 375, 760, 500);
     addPanel(this, 1030, 375, 440, 500);
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
+    createButton(this, 120, 676, 'Geri', () => this.scene.start('Character'), 20);
 
     // Karakter ekranından bir eşyayla gelindiyse onun sayfasını aç
     if (this.selectedUid) {
@@ -481,6 +482,7 @@ export class WorkshopScene extends Phaser.Scene {
     const info = [
       `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]}`,
       `Eşya seviyesi: ${item.itemLevel ?? '-'}`,
+      `Sınıf: ${item.classId ? CLASS_LABELS[item.classId] : 'Tüm sınıflar'}`,
       ownerName ? `Takılı: ${ownerName}` : 'Takılı değil',
     ];
     if (inst.locked) info.push('Kilitli (satılamaz)');

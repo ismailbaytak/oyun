@@ -1,5 +1,6 @@
-import { getItem } from './data';
 import { MAX_CHAR_LEVEL } from './leveling';
+import { MAX_STARS } from './shards';
+import { getCharacter, getItem, getStarterIds } from './data';
 import type { EquipSlot } from './battle/types';
 
 const KEY = 'oyun-save-v1';
@@ -7,14 +8,23 @@ const EXPORT_FORMAT = 'oyun-save';
 const SLOT_KEYS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 let uidSeq = 0;
 // Eski (seviyesiz) eşya kimlikleri -> yeni seviyeli karşılıkları
+// Eski (seviyesiz) eşya kimlikleri -> yeni seviyeli karşılıkları
 const LEGACY_ITEM_IDS: Record<string, string> = {
-  'rusty-sword': 'weapon-1',
-  'iron-sword': 'weapon-10',
+  'rusty-sword': 'weapon-warrior-1',
+  'iron-sword': 'weapon-warrior-10',
   'leather-armor': 'armor-1',
   'iron-armor': 'armor-10',
   'wind-charm': 'accessory-1',
   'ruby-ring': 'accessory-20',
 };
+
+// Eski kimlikleri yeni sisteme çevirir; sınıf öncesi silahlar (weapon-10) Savaşçı silahı olur
+function remapItemId(id: string): string {
+  const legacy = LEGACY_ITEM_IDS[id];
+  if (legacy) return legacy;
+  const match = /^weapon-(\d+)$/.exec(id);
+  return match ? `weapon-warrior-${match[1]}` : id;
+}
 
 export interface EquipInstance {
   uid: string;
@@ -35,13 +45,21 @@ export interface LevelState {
   level: number;
   exp: number; // mevcut seviyede biriken tecrübe
 }
+export interface DungeonState {
+  readyAt: number; // zindanın tekrar açılacağı zaman (Date.now, ms)
+  clears: number; // tamamlanma sayısı
+}
 
 export interface SaveData {
   inventory: Record<string, number>; // malzemeler ve meyveler
   gold: number;
+  unlocked: string[]; // açık karakterlerin kimlikleri
+  stars: Record<string, number>;
+  dungeons: Record<string, DungeonState>;
   equipment: EquipInstance[]; // sahip olunan ekipman parçaları
   loadouts: Record<string, Loadout>; // karakter id -> yuva -> ekipman uid
   levels: Record<string, LevelState>; // karakter id -> seviye durumu
+
   stageProgress: Record<string, number>; // harita id -> tamamlanan en yüksek bölüm
   lastTeam: string[];
   clears: Record<string, number>;
@@ -51,6 +69,9 @@ export interface SaveData {
 const empty = (): SaveData => ({
   inventory: {},
   gold: 0,
+  unlocked: getStarterIds(),
+  stars: {},
+  dungeons: {},
   equipment: [],
   loadouts: {},
   levels: {},
@@ -66,19 +87,46 @@ function newUid(itemId: string): string {
 
 // Eski kayıtları yeni sisteme taşır: eski ekipman kimliklerini seviyeli eşyalara çevirir
 // ve envantere sayı olarak yazılmış ekipmanları parçalara dönüştürür
+// Sınıfına uymayan ya da artık var olmayan takılı eşyaları yuvalarından çıkarır
+// Sınıfına uymayan, var olmayan ya da kaldırılmış karakterlere ait takılı eşyaları çıkarır
+function sanitizeLoadouts(save: SaveData): boolean {
+  let changed = false;
+  for (const [characterId, slots] of Object.entries(save.loadouts)) {
+    const character = getCharacter(characterId);
+    if (!character) {
+      delete save.loadouts[characterId];
+      changed = true;
+      continue;
+    }
+    for (const slot of SLOT_KEYS) {
+      const uid = slots[slot];
+      if (!uid) continue;
+      const inst = save.equipment.find((e) => e.uid === uid);
+      const item = inst ? getItem(inst.itemId) : undefined;
+      if (!inst || !item || (item.classId && item.classId !== character.class)) {
+        delete slots[slot];
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+// Eski kayıtları yeni sisteme taşır: eski kimlikleri çevirir, envantere sayı olarak
+// yazılmış ekipmanları parçalara dönüştürür ve sınıf şartını denetler
 function migrate(save: SaveData): boolean {
   let changed = false;
 
   for (const inst of save.equipment) {
-    const next = LEGACY_ITEM_IDS[inst.itemId];
-    if (next) {
+    const next = remapItemId(inst.itemId);
+    if (next !== inst.itemId) {
       inst.itemId = next;
       changed = true;
     }
   }
 
   for (const [id, n] of Object.entries(save.inventory)) {
-    const itemId = LEGACY_ITEM_IDS[id] ?? id;
+    const itemId = remapItemId(id);
     if (getItem(itemId)?.type !== 'equipment') continue;
     for (let i = 0; i < n; i++) {
       save.equipment.push({ uid: newUid(itemId), itemId, level: 0 });
@@ -86,6 +134,8 @@ function migrate(save: SaveData): boolean {
     delete save.inventory[id];
     changed = true;
   }
+
+  if (sanitizeLoadouts(save)) changed = true;
   return changed;
 }
 
@@ -95,6 +145,7 @@ export function loadSave(): SaveData {
     if (!raw) return empty();
     const save: SaveData = { ...empty(), ...JSON.parse(raw) };
     save.settings = { ...empty().settings, ...save.settings };
+    save.unlocked = [...new Set([...getStarterIds(), ...(save.unlocked ?? [])])];
     if (migrate(save)) writeSave(save);
     return save;
   } catch {
@@ -204,6 +255,39 @@ export function parseSave(text: string): SaveData | null {
   if (!isRecord(payload)) return null;
 
   const save = empty();
+  const unlocked = payload.unlocked;
+  if (Array.isArray(unlocked)) {
+    for (const id of unlocked) {
+      if (typeof id === 'string' && getCharacter(id)?.playable && !save.unlocked.includes(id)) {
+        save.unlocked.push(id);
+      }
+    }
+  }
+  const stars = payload.stars;
+  if (isRecord(stars)) {
+    for (const [id, n] of Object.entries(stars)) {
+      if (
+        typeof n === 'number' &&
+        Number.isInteger(n) &&
+        n >= 1 &&
+        n <= MAX_STARS &&
+        getCharacter(id)?.playable
+      ) {
+        save.stars[id] = n;
+      }
+    }
+  }
+  const dungeons = payload.dungeons;
+  if (isRecord(dungeons)) {
+    for (const [id, value] of Object.entries(dungeons)) {
+      if (!isRecord(value)) continue;
+      const { readyAt, clears } = value;
+      save.dungeons[id] = {
+        readyAt: typeof readyAt === 'number' && Number.isFinite(readyAt) && readyAt > 0 ? readyAt : 0,
+        clears: typeof clears === 'number' && Number.isInteger(clears) && clears > 0 ? clears : 0,
+      };
+    }
+  }
   const gold = payload.gold;
   if (typeof gold === 'number' && Number.isFinite(gold) && gold > 0) {
     save.gold = Math.floor(gold);
@@ -222,7 +306,7 @@ export function parseSave(text: string): SaveData | null {
       if (!isRecord(e)) continue;
       const { uid, itemId: rawId, level, locked } = e;
       if (typeof uid !== 'string' || typeof rawId !== 'string') continue;
-      const itemId = LEGACY_ITEM_IDS[rawId] ?? rawId;
+      const itemId = remapItemId(rawId);
       if (seen.has(uid) || !getItem(itemId)) continue;
       if (typeof level !== 'number' || !Number.isInteger(level) || level < 0 || level > 99) continue;
       seen.add(uid);

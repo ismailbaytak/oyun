@@ -1,0 +1,7 @@
+{
+  "maxStars": 3,
+  "startStars": 1,
+  "starMultipliers": [1.0, 1.2, 1.45],
+  "unlockCost": 20,
+  "starCosts": [15, 40]
+}

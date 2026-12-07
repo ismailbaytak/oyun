@@ -20,7 +20,8 @@ export class UnitSprite {
 
     const isSheet = def.sprite?.frameWidth !== undefined;
     this.sprite = scene.add.sprite(0, 0, textureKey(def.id), isSheet ? 0 : undefined);
-    this.baseScale = (SPRITE_HEIGHT / this.sprite.height) * (def.sprite?.scale ?? 1);
+    this.baseScale =
+      (SPRITE_HEIGHT / this.sprite.height) * (def.sprite?.scale ?? 1) * (def.size ?? 1);
     this.sprite.setScale(this.baseScale);
 
     // Oyuncular sağa, düşmanlar sola bakar; görselin kendi yönüne göre çevir

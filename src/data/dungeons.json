@@ -1,0 +1,24 @@
+[
+  {
+    "id": "goblin-dungeon",
+    "name": "Goblin Zindanı",
+    "description": "Goblinlerin yuvası: Goblin Kralı'nı yen, Goblin Savaşçı parçalarını topla",
+    "background": "cave",
+    "minLevel": 10,
+    "cooldownMinutes": 5,
+    "enemyLevel": 10,
+    "bossLevelBonus": 2,
+    "waves": [
+      ["goblin", "goblin"],
+      ["goblin", "goblin", "goblin"],
+      ["goblin-king"]
+    ],
+    "rewards": {
+      "gold": { "min": 300, "max": 500 },
+      "item": { "chance": 0.4, "lookAhead": 3, "lookBehind": 14 },
+      "shards": [
+        { "characterId": "goblin-warrior", "chance": 0.75, "min": 1, "max": 2 }
+      ]
+    }
+  }
+]

@@ -11,23 +11,58 @@ import type { MapDef } from '../battle/types';
 
 const CARD_W = 1040;
 const CARD_H = 128;
+const PER_PAGE = 4;
 const LOCKED_TEXT = '#7b7ea8';
 
 export class MapSelectScene extends Phaser.Scene {
   private team: string[] = [];
+  private page = 0;
 
   constructor() {
     super('MapSelect');
   }
 
-  init(data?: { team?: string[] }) {
+  init(data?: { team?: string[]; page?: number }) {
     this.team = data?.team ?? [];
+    this.page = data?.page ?? 0;
   }
 
   create() {
     addTitle(this, 'Harita Seç');
-    getMaps().forEach((map, i) => this.buildCard(map, 140 + i * 144));
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('Select', { team: this.team }), 20);
+
+    const maps = getMaps();
+    const pages = Math.max(1, Math.ceil(maps.length / PER_PAGE));
+    this.page = Math.min(this.page, pages - 1);
+
+    maps
+      .slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE)
+      .forEach((map, i) => this.buildCard(map, 140 + i * 144));
+
+    createButton(this, 120, 676, 'Geri', () => this.scene.start('ModeSelect'), 20);
+
+    if (pages > 1) {
+      createButton(
+        this,
+        560,
+        676,
+        '<',
+        () => this.scene.restart({ team: this.team, page: Math.max(0, this.page - 1) }),
+        20,
+        50,
+      );
+      this.add
+        .text(640, 676, `Sayfa ${this.page + 1}/${pages}`, { fontSize: '17px', color: TEXT.muted })
+        .setOrigin(0.5);
+      createButton(
+        this,
+        720,
+        676,
+        '>',
+        () => this.scene.restart({ team: this.team, page: Math.min(pages - 1, this.page + 1) }),
+        20,
+        50,
+      );
+    }
   }
 
   // Haritanın neden kilitli olduğunu döndürür; açıksa null
@@ -44,6 +79,7 @@ export class MapSelectScene extends Phaser.Scene {
     const lockReason = this.lockReason(map);
     const enabled = lockReason === null;
     const count = getStageCount(map);
+    const offset = map.enemyLevelOffset ?? 0;
 
     addPanel(this, 640, y, CARD_W, CARD_H);
     const left = 640 - CARD_W / 2;
@@ -62,12 +98,19 @@ export class MapSelectScene extends Phaser.Scene {
     }
 
     const textX = left + 240;
-    this.add.text(textX, y - 52, map.name, {
+    const nameText = this.add.text(textX, y - 52, map.name, {
       fontFamily: FONT_TITLE,
       fontStyle: '700',
       fontSize: '24px',
       color: enabled ? TEXT.accent : LOCKED_TEXT,
     });
+    if (map.dungeon) {
+      this.add.text(textX + nameText.width + 12, y - 46, 'ZİNDAN', {
+        fontSize: '13px',
+        fontStyle: '700',
+        color: enabled ? '#6fe3d1' : LOCKED_TEXT,
+      });
+    }
     this.add.text(textX, y - 20, map.description, {
       fontSize: '16px',
       color: enabled ? TEXT.muted : LOCKED_TEXT,
@@ -90,6 +133,7 @@ export class MapSelectScene extends Phaser.Scene {
     if (map.exp) rewards.push('Tecrübe meyveleri');
     if (map.gold) rewards.push('Altın');
     if (map.itemDrops) rewards.push('Seviyeli ekipman');
+    if (map.shards) rewards.push('Karakter parçaları');
     rewards.push(...map.drops.map((d) => getItem(d.itemId)?.name ?? d.itemId));
 
     this.add.text(textX, y + 4, `Düşmanlar: ${enemyNames}`, {
@@ -113,7 +157,7 @@ export class MapSelectScene extends Phaser.Scene {
         })
         .setOrigin(1, 0);
       this.add
-        .text(left + CARD_W - 24, y - 24, `Önerilen seviye: 1-${count}`, {
+        .text(left + CARD_W - 24, y - 24, `Önerilen seviye: ${1 + offset}-${count + offset}`, {
           fontSize: '15px',
           color: TEXT.muted,
         })
@@ -133,7 +177,7 @@ export class MapSelectScene extends Phaser.Scene {
     hit.on('pointerdown', () => {
       sfx('click');
       if (count > 1) this.scene.start('StageSelect', { team: this.team, mapId: map.id });
-      else this.scene.start('Battle', { team: this.team, mapId: map.id, stage: 1 });
+      else this.scene.start('Select', { target: { kind: 'map', mapId: map.id, stage: 1 } });
     });
   }
 }

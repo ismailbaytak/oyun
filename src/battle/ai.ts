@@ -45,7 +45,8 @@ interface Candidate {
 function expectedDamage(actor: Unit, skill: SkillDef, target: Unit): number {
   const raw = actor.atk * statMultiplier(actor, 'atk') * skill.power;
   const hit = Math.max(1, Math.round(raw - target.def * statMultiplier(target, 'def')));
-  return hit * (skill.accuracy ?? 1) * (1 + actor.crit * 0.5);
+  const crit = Math.max(actor.crit, skill.critChance ?? 0);
+  return hit * (skill.accuracy ?? 1) * (1 + crit * 0.5);
 }
 
 // Bir durum etkisinin yaklaşık değeri; hedefte zaten varsa değersiz
@@ -67,6 +68,7 @@ function baseScore(actor: Unit, skill: SkillDef, target: Unit): number {
   if (skill.effect === 'damage') {
     const dmg = expectedDamage(actor, skill, target);
     let score = Math.min(dmg, target.hp); // fazla hasar boşa gider
+    score += dmg * (skill.lifesteal ?? 0); // can çalma da değerlidir
     if (dmg >= target.hp) score += actor.atk * 0.8; // öldürme bonusu
     score += (1 - target.hp / target.maxHp) * actor.atk * 0.3; // yaralı hedefi tercih et
     return score;

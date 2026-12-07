@@ -156,5 +156,25 @@
     "cooldown": 2,
     "accuracy": 0.95,
     "description": "Tek hedefe sert ısırık"
+  },
+    {
+    "id": "goblin-ambush",
+    "name": "Sinsi Darbe",
+    "effect": "damage",
+    "target": "enemy",
+    "power": 1.2,
+    "cooldown": 2,
+    "critChance": 0.25,
+    "description": "Tek hedefe saldırır, %25 kritik vurma şansı"
+  },
+  {
+    "id": "goblin-leech",
+    "name": "Kan Emici Darbe",
+    "effect": "damage",
+    "target": "enemy",
+    "power": 1.4,
+    "cooldown": 3,
+    "lifesteal": 0.05,
+    "description": "Tek hedefe saldırır, verdiği hasarın %5'i kadar iyileşir"
   }
 ]

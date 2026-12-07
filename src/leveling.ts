@@ -1,4 +1,5 @@
 import progressionJson from './data/progression.json';
+import { starMultiplier } from './shards';
 
 interface ProgressionConfig {
   maxLevel: number;
@@ -20,14 +21,17 @@ export interface BaseStats {
 }
 
 // Taban statların belirli seviyedeki değeri (hem oyuncular hem düşmanlar için)
-export function statsAtLevel(base: BaseStats, level: number): BaseStats {
+// Taban statların belirli seviye ve yıldızdaki değeri (hem oyuncular hem düşmanlar için)
+export function statsAtLevel(base: BaseStats, level: number, stars = 1): BaseStats {
   const steps = Math.min(Math.max(1, Math.floor(level)), cfg.maxLevel) - 1;
-  const scale = (value: number, rate: number) => Math.round(value * (1 + rate * steps));
+  const mult = starMultiplier(stars);
+  const scale = (value: number, rate: number, byStars: boolean) =>
+    Math.round(value * (1 + rate * steps) * (byStars ? mult : 1));
   return {
-    maxHp: scale(base.maxHp, cfg.growth.maxHp),
-    atk: scale(base.atk, cfg.growth.atk),
-    def: scale(base.def, cfg.growth.def),
-    spd: scale(base.spd, cfg.growth.spd),
+    maxHp: scale(base.maxHp, cfg.growth.maxHp, true),
+    atk: scale(base.atk, cfg.growth.atk, true),
+    def: scale(base.def, cfg.growth.def, true),
+    spd: scale(base.spd, cfg.growth.spd, false),
   };
 }
 

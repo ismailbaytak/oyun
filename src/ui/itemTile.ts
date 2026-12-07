@@ -12,11 +12,37 @@ const RARITY_TINT: Record<string, number> = {
   epic: 0xd98cff,
 };
 
-// Yuvaya göre basit eşya simgesi (merkez 0,0 olacak şekilde çizilir)
-function drawItemIcon(g: Phaser.GameObjects.Graphics, slot: string, color: number) {
+// Yuvaya ve çeşide göre basit eşya simgesi (merkez 0,0 olacak şekilde çizilir)
+function drawItemIcon(
+  g: Phaser.GameObjects.Graphics,
+  slot: string,
+  color: number,
+  variant?: string,
+) {
   const dark = 0x0b0c1e;
 
-  if (slot === 'weapon') {
+  if (slot === 'weapon' && variant === 'mage') {
+    // Asa: eğik sap, uçta parlayan küre
+    g.lineStyle(6, 0x8b5a2b, 1);
+    g.lineBetween(-16, 22, 10, -12);
+    g.lineStyle(4, 0xf2b950, 1);
+    g.strokeCircle(14, -17, 10);
+    g.fillStyle(color, 1);
+    g.fillCircle(14, -17, 7);
+    g.fillStyle(0xffffff, 0.6);
+    g.fillCircle(11, -20, 2.5);
+  } else if (slot === 'weapon' && variant === 'archer') {
+    // Ok: gövde, uç ve kuyruk tüyleri
+    g.lineStyle(4, 0xb08d57, 1);
+    g.lineBetween(-18, 18, 13, -13);
+    g.fillStyle(color, 1);
+    g.fillTriangle(22, -22, 17.2, -8.8, 8.8, -17.2);
+    g.lineStyle(3, color, 1);
+    g.lineBetween(-12, 12, -19, 9);
+    g.lineBetween(-12, 12, -9, 19);
+    g.lineBetween(-16, 16, -23, 13);
+    g.lineBetween(-16, 16, -13, 23);
+  } else if (slot === 'weapon') {
     // Kılıç: çapraz bıçak, siper, kabza ve topuz
     g.fillStyle(color, 1);
     g.fillPoints(
@@ -93,7 +119,7 @@ export function drawItemTile(
 
   const icon = scene.add.graphics({ x, y: y - 2 * s });
   icon.setScale(s);
-  drawItemIcon(icon, item.slot ?? 'weapon', tint);
+  drawItemIcon(icon, item.slot ?? 'weapon', tint, item.variant);
   objects.push(icon);
 
   if (item.itemLevel !== undefined) {
@@ -143,13 +169,13 @@ export function drawItemTile(
   return objects;
 }
 
-// Boş ekipman slotu: yuvanın soluk silüeti
+// Boş ekipman slotu: yuvanın (silahta sınıfın) soluk silüeti
 export function drawEmptySlot(
   scene: Phaser.Scene,
   x: number,
   y: number,
   slot: string,
-  opts: { size?: number; selected?: boolean } = {},
+  opts: { size?: number; selected?: boolean; variant?: string } = {},
 ): Phaser.GameObjects.GameObject[] {
   const size = opts.size ?? TILE_SIZE;
   const s = size / TILE_SIZE;
@@ -165,7 +191,7 @@ export function drawEmptySlot(
   const icon = scene.add.graphics({ x, y: y - 2 * s });
   icon.setScale(s);
   icon.setAlpha(0.28);
-  drawItemIcon(icon, slot, 0x8b8fbf);
+  drawItemIcon(icon, slot, 0x8b8fbf, opts.variant);
 
   return [bg, icon];
 }

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
-import { getCharacter, getItem, getPlayableCharacters } from '../data';
+import { CLASS_LABELS } from '../classes';
+import { getCharacter, getItem } from '../data';
 import {
   RARITY_COLORS,
   RARITY_LABELS,
@@ -8,6 +9,7 @@ import {
   SLOT_LABELS,
   STAT_LABELS,
   bonusAtLevel,
+  canClassUse,
   equip,
   findOwner,
   formatBonus,
@@ -16,7 +18,8 @@ import {
 } from '../equipment';
 import { addPortrait } from '../gfx/portrait';
 import { statsAtLevel } from '../leveling';
-import { getLevelState } from '../progression';
+import { getLevelState, getStars, getUnlockedCharacters } from '../progression';
+ 
 import { loadSave } from '../save';
 import type { SaveData } from '../save';
 import { COLORS, TEXT } from '../theme';
@@ -30,9 +33,8 @@ const PER_PAGE = COLS * 3;
 const TILE = 80;
 const GAP = 10;
 const GRID_X0 = 640 - (COLS * TILE + (COLS - 1) * GAP) / 2 + TILE / 2;
-const GRID_Y0 = 325;
+const GRID_Y0 = 305;
 const SLOT_TILE = 76;
-const BASE_HINT = 'Bir eşyaya tıkla: detayları sağda görünür';
 const STAT_KEYS: (keyof StatBonus)[] = ['maxHp', 'atk', 'def', 'spd'];
 
 // Ekipman bebeği üzerindeki slot konumları (sol panelde)
@@ -55,7 +57,7 @@ export class CharacterScene extends Phaser.Scene {
   }
 
   init(data?: { charId?: string }) {
-    this.charId = data?.charId ?? getPlayableCharacters()[0].id;
+    this.charId = data?.charId ?? getUnlockedCharacters()[0].id;
   }
 
   create() {
@@ -103,7 +105,7 @@ export class CharacterScene extends Phaser.Scene {
   }
 
   private drawCharacterGrid(save: SaveData) {
-    getPlayableCharacters().forEach((def, i) => {
+    getUnlockedCharacters(save).forEach((def, i) => {
       const x = 160 + (i % 6) * 192;
       const y = 95 + Math.floor(i / 6) * 48;
       const selected = def.id === this.charId;
@@ -144,7 +146,7 @@ export class CharacterScene extends Phaser.Scene {
     if (!def) return;
 
     const level = getLevelState(save, this.charId).level;
-    const base = statsAtLevel(def, level);
+       const base = statsAtLevel(def, level, getStars(save, this.charId));
     const bonus = getLoadoutBonus(this.charId, save);
 
     this.track(
@@ -176,7 +178,11 @@ export class CharacterScene extends Phaser.Scene {
       const objects =
         item && inst
           ? drawItemTile(this, x, y, item, inst, { size: SLOT_TILE, selected: active })
-          : drawEmptySlot(this, x, y, slot, { size: SLOT_TILE, selected: active });
+          : drawEmptySlot(this, x, y, slot, {
+              size: SLOT_TILE,
+              selected: active,
+              variant: slot === 'weapon' ? def.class : undefined,
+            });
       objects.forEach((o) => this.track(o));
 
       this.track(
@@ -223,7 +229,7 @@ export class CharacterScene extends Phaser.Scene {
     );
   }
 
-  // Orta panel: seçili yuvaya ait eşyalar, kare kare
+  // Orta panel: seçili yuvaya ait ve karakterin sınıfına uygun eşyalar, kare kare
   private drawGrid(save: SaveData) {
     this.track(
       this.add.text(445, 250, `${SLOT_LABELS[this.slot]} envanteri`, {
@@ -234,7 +240,10 @@ export class CharacterScene extends Phaser.Scene {
 
     // En yüksek eşya seviyesi ve + seviyesi üstte
     const list = save.equipment
-      .filter((e) => getItem(e.itemId)?.slot === this.slot)
+      .filter((e) => {
+        const item = getItem(e.itemId);
+        return item?.slot === this.slot && canClassUse(item, this.charId);
+      })
       .sort(
         (a, b) =>
           (getItem(b.itemId)?.itemLevel ?? 0) - (getItem(a.itemId)?.itemLevel ?? 0) ||
@@ -256,8 +265,13 @@ export class CharacterScene extends Phaser.Scene {
     this.page = Math.min(this.page, pages - 1);
     const charLevel = getLevelState(save, this.charId).level;
 
+    const charClass = getCharacter(this.charId)?.class;
+    const baseHint =
+      this.slot === 'weapon' && charClass
+        ? `Sadece ${CLASS_LABELS[charClass]} silahları listelenir`
+        : 'Bir eşyaya tıkla: detayları sağda görünür';
     const hint = this.track(
-      this.add.text(640, 540, BASE_HINT, { fontSize: '13px', color: TEXT.muted }).setOrigin(0.5),
+      this.add.text(640, 540, baseHint, { fontSize: '13px', color: TEXT.muted }).setOrigin(0.5),
     );
 
     list.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((inst, i) => {
@@ -284,7 +298,7 @@ export class CharacterScene extends Phaser.Scene {
           `${item.name} +${inst.level}  |  Sv ${item.itemLevel ?? '-'}${ownerName ? `  |  Takılı: ${ownerName}` : ''}`,
         ),
       );
-      hit.on('pointerout', () => hint.setText(BASE_HINT));
+      hit.on('pointerout', () => hint.setText(baseHint));
       hit.on('pointerdown', () => {
         sfx('click');
         this.selectedUid = inst.uid;
@@ -396,14 +410,15 @@ export class CharacterScene extends Phaser.Scene {
         [
           `${SLOT_LABELS[slot]} | ${RARITY_LABELS[rarity]}`,
           `Eşya seviyesi: ${item.itemLevel ?? '-'}`,
+          `Sınıf: ${item.classId ? CLASS_LABELS[item.classId] : 'Tüm sınıflar'}`,
           ownerName ? `Takılı: ${ownerName}` : 'Takılı değil',
         ],
-        { fontSize: '15px', color: '#cccccc', lineSpacing: 4 },
+        { fontSize: '15px', color: '#cccccc', lineSpacing: 3 },
       ),
     );
 
     this.track(
-      this.add.text(880, 362, `Bonus: ${formatBonus(bonusAtLevel(item, plus))}`, {
+      this.add.text(880, 372, `Bonus: ${formatBonus(bonusAtLevel(item, plus))}`, {
         fontSize: '16px',
         color: '#e6e6f0',
         wordWrap: { width: 340 },
@@ -415,7 +430,7 @@ export class CharacterScene extends Phaser.Scene {
       const ok = charLevel >= item.itemLevel;
       const who = getCharacter(this.charId)?.name ?? '';
       this.track(
-        this.add.text(880, 410, `Gerekli seviye: ${item.itemLevel}  (${who} Sv ${charLevel})`, {
+        this.add.text(880, 414, `Gerekli seviye: ${item.itemLevel}  (${who} Sv ${charLevel})`, {
           fontSize: '16px',
           color: ok ? TEXT.good : TEXT.bad,
           wordWrap: { width: 340 },
@@ -426,7 +441,7 @@ export class CharacterScene extends Phaser.Scene {
     // Takılırsa ne değişir
     if (!mine) {
       const { up, down } = this.compare(save, item, plus);
-      let y = 440;
+      let y = 442;
       if (up.length > 0) {
         const line = this.track(
           this.add.text(880, y, `Artar: ${up.join(', ')}`, {

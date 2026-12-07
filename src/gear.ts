@@ -1,9 +1,18 @@
+import { CLASS_LABELS } from './classes';
 import gearJson from './data/gear.json';
-import type { EquipSlot, ItemDef, Rarity, StatBonus } from './battle/types';
+import type { CharacterClass, EquipSlot, ItemDef, Rarity, StatBonus } from './battle/types';
 
 interface StatRule {
   base: number;
   perLevel: number;
+}
+
+// Bir yuvanın ekipman çeşidi (örn. silah: kılıç / asa / ok)
+export interface GearVariant {
+  id: string; // 'all' = herkes kullanır; aksi halde sınıf kimliği
+  class?: CharacterClass;
+  noun: string;
+  stats: Partial<Record<keyof StatBonus, StatRule>>;
 }
 
 interface GearConfig {
@@ -16,7 +25,7 @@ interface GearConfig {
   plusBonus: number;
   goldCost: { base: number; levelExponent: number };
   requireCharacterLevel: boolean;
-  slots: Record<EquipSlot, { noun: string; stats: Partial<Record<keyof StatBonus, StatRule>> }>;
+  slots: Record<EquipSlot, { variants: GearVariant[] }>;
 }
 
 const cfg = gearJson as unknown as GearConfig;
@@ -26,14 +35,29 @@ export const GEAR_SLOTS: EquipSlot[] = ['weapon', 'armor', 'accessory'];
 export const MAX_PLUS = cfg.maxPlus;
 export const GOLD_MAX_PLUS = cfg.goldMaxPlus;
 export const REQUIRE_CHARACTER_LEVEL = cfg.requireCharacterLevel;
+export const SHARED_VARIANT = 'all';
 
-export const gearId = (slot: EquipSlot, level: number) => `${slot}-${level}`;
+export function variantsOf(slot: EquipSlot): GearVariant[] {
+  return cfg.slots[slot].variants;
+}
 
-// Bir eşyanın stat bonusu: eşya seviyesi ve + seviyesine göre
-export function computeBonus(slot: EquipSlot, itemLevel: number, plus: number): StatBonus {
+// Ortak eşyaların kimliği eskisi gibi (armor-10); sınıfa özel olanlarda çeşit eklenir (weapon-mage-10)
+export function gearId(slot: EquipSlot, variantId: string, level: number): string {
+  return variantId === SHARED_VARIANT ? `${slot}-${level}` : `${slot}-${variantId}-${level}`;
+}
+
+// Bir eşyanın stat bonusu: çeşit, eşya seviyesi ve + seviyesine göre
+export function computeBonus(
+  slot: EquipSlot,
+  variantId: string,
+  itemLevel: number,
+  plus: number,
+): StatBonus {
+  const variants = cfg.slots[slot].variants;
+  const variant = variants.find((v) => v.id === variantId) ?? variants[0];
+
   const out: StatBonus = {};
-  const rules = cfg.slots[slot].stats;
-  for (const [stat, rule] of Object.entries(rules) as [keyof StatBonus, StatRule][]) {
+  for (const [stat, rule] of Object.entries(variant.stats) as [keyof StatBonus, StatRule][]) {
     const raw = (rule.base + rule.perLevel * (itemLevel - 1)) * (1 + cfg.plusBonus * plus);
     out[stat] = Math.max(1, Math.round(raw));
   }
@@ -51,25 +75,31 @@ function rarityFor(level: number): Rarity {
   return 'epic';
 }
 
-// gear.json'dan tüm ekipman tanımlarını üretir (3 yuva × her kademe)
+// gear.json'dan tüm ekipman tanımlarını üretir (yuva × çeşit × kademe)
 export function generateGearItems(): ItemDef[] {
   const items: ItemDef[] = [];
   for (const slot of GEAR_SLOTS) {
-    for (const level of cfg.tiers) {
-      items.push({
-        id: gearId(slot, level),
-        name: `${cfg.tierNames[String(level)] ?? `Sv${level}`} ${cfg.slots[slot].noun}`,
-        type: 'equipment',
-        slot,
-        itemLevel: level,
-        rarity: rarityFor(level),
-        bonus: computeBonus(slot, level, 0),
-        description: `Gerekli karakter seviyesi: ${level}`,
-      });
+    for (const variant of cfg.slots[slot].variants) {
+      for (const level of cfg.tiers) {
+        const classNote = variant.class ? ` | Sınıf: ${CLASS_LABELS[variant.class]}` : '';
+        items.push({
+          id: gearId(slot, variant.id, level),
+          name: `${cfg.tierNames[String(level)] ?? `Sv${level}`} ${variant.noun}`,
+          type: 'equipment',
+          slot,
+          variant: variant.id,
+          classId: variant.class,
+          itemLevel: level,
+          rarity: rarityFor(level),
+          bonus: computeBonus(slot, variant.id, level, 0),
+          description: `Gerekli karakter seviyesi: ${level}${classNote}`,
+        });
+      }
     }
   }
   return items;
 }
+
 export interface UpgradeOdds {
   success: number; // başarı şansı (0-1)
   destroy: number; // başarısızlıkta eşyanın yok olma şansı (0-1)

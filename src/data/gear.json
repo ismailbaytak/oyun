@@ -78,43 +78,89 @@
   "requireCharacterLevel": true,
   "slots": {
     "weapon": {
-      "noun": "Kılıç",
-      "stats": {
-        "atk": {
-          "base": 3,
-          "perLevel": 0.5
+      "variants": [
+        {
+          "id": "warrior",
+          "class": "warrior",
+          "noun": "Kılıç",
+          "stats": {
+            "atk": {
+              "base": 3,
+              "perLevel": 0.5
+            },
+            "def": {
+              "base": 1,
+              "perLevel": 0.1
+            }
+          }
+        },
+        {
+          "id": "mage",
+          "class": "mage",
+          "noun": "Asa",
+          "stats": {
+            "atk": {
+              "base": 4,
+              "perLevel": 0.6
+            }
+          }
+        },
+        {
+          "id": "archer",
+          "class": "archer",
+          "noun": "Ok",
+          "stats": {
+            "atk": {
+              "base": 3,
+              "perLevel": 0.5
+            },
+            "spd": {
+              "base": 0.5,
+              "perLevel": 0.06
+            }
+          }
         }
-      }
+      ]
     },
     "armor": {
-      "noun": "Zırh",
-      "stats": {
-        "def": {
-          "base": 2,
-          "perLevel": 0.4
-        },
-        "maxHp": {
-          "base": 10,
-          "perLevel": 3
+      "variants": [
+        {
+          "id": "all",
+          "noun": "Zırh",
+          "stats": {
+            "def": {
+              "base": 2,
+              "perLevel": 0.4
+            },
+            "maxHp": {
+              "base": 10,
+              "perLevel": 3
+            }
+          }
         }
-      }
+      ]
     },
     "accessory": {
-      "noun": "Yüzük",
-      "stats": {
-        "maxHp": {
-          "base": 8,
-          "perLevel": 2.5
-        },
-        "atk": {
-          "base": 1,
-          "perLevel": 0.2
-        },
-        "spd": {
-          "base": 1,
-          "perLevel": 0.08
+      "variants": [
+        {
+          "id": "all",
+          "noun": "Yüzük",
+          "stats": {
+            "maxHp": {
+              "base": 8,
+              "perLevel": 2.5
+            },
+            "atk": {
+              "base": 1,
+              "perLevel": 0.2
+            },
+            "spd": {
+              "base": 1,
+              "perLevel": 0.08
+            }
+          }
         }
-      }
+      ]
     }
   }
 }

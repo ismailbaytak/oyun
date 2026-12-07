@@ -31,8 +31,10 @@ export class StageSelectScene extends Phaser.Scene {
     super('StageSelect');
   }
 
-  init(data?: { team?: string[]; mapId?: string }) {
-    this.team = data?.team ?? [];
+  init(data?: { mapId?: string }) {
+    const save = loadSave();
+    const lastTeam = save.lastTeam.filter((id) => save.unlocked.includes(id));
+    this.team = lastTeam.length > 0 ? lastTeam : save.unlocked.slice(0, 3);
     this.mapId = data?.mapId ?? '';
   }
 
@@ -49,7 +51,7 @@ export class StageSelectScene extends Phaser.Scene {
     addTitle(this, map.name);
     addPanel(this, 640, 300, 1180, 330);
     addPanel(this, 640, 565, 1180, 150);
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('MapSelect', { team: this.team }), 20);
+    createButton(this, 120, 676, 'Geri', () => this.scene.start('MapSelect'), 20);
 
     // Varsayılan seçim: sıradaki açık bölüm (ve onun sayfası)
     this.selected = Math.min(getStageProgress(map.id) + 1, getStageCount(map));
@@ -189,7 +191,8 @@ export class StageSelectScene extends Phaser.Scene {
     const save = loadSave();
     const levels = this.team.map((id) => getLevelState(save, id).level);
     const avg = levels.length > 0 ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : 1;
-    const behind = avg < n - 2;
+    const recommended = n + (map.enemyLevelOffset ?? 0);
+    const behind = avg < recommended - 2;
 
     // Tahmini ödüller
     const parts: string[] = [];
@@ -205,7 +208,18 @@ export class StageSelectScene extends Phaser.Scene {
         `eşya şansı %${Math.round(itemInfo.chance * 100)} (Sv ${itemInfo.minLevel}-${itemInfo.maxLevel})`,
       );
     }
-    const bonusNote = firstClear && (map.exp || map.gold) ? '  (ilk tamamlama bonusu dahil)' : '';
+    if (map.shards) {
+      const names = map.shards.pool
+        .map((p) => getCharacter(p.characterId)?.name ?? p.characterId)
+        .join(', ');
+      parts.push(`parça: ${names}`);
+    }
+    const bonusNote =
+      firstClear && (map.exp || map.gold)
+        ? '  (ilk tamamlama bonusu dahil)'
+        : firstClear && map.shards
+          ? '  (ilk tamamlamada parça garantili)'
+          : '';
 
     this.track(
       this.add.text(90, 498, `Bölüm ${n}${n % 10 === 0 ? '  (Kilometre taşı)' : ''}`, {
@@ -219,7 +233,7 @@ export class StageSelectScene extends Phaser.Scene {
       this.add.text(
         90,
         534,
-        `Dalga: ${waves.length}   |   Önerilen seviye: ${n}   |   Takım ortalaması: ${avg}`,
+        `Dalga: ${waves.length}   |   Önerilen seviye: ${recommended}   |   Takım ortalaması: ${avg}`,
         { fontSize: '18px', color: behind ? TEXT.bad : TEXT.main },
       ),
     );
@@ -245,12 +259,12 @@ export class StageSelectScene extends Phaser.Scene {
     }
 
     this.track(
-      createButton(
+       createButton(
         this,
         1040,
         565,
-        'Savaşa Başla',
-        () => this.scene.start('Battle', { team: this.team, mapId: map.id, stage: n }),
+        'Takım Seç',
+        () => this.scene.start('Select', { target: { kind: 'map', mapId: map.id, stage: n } }),
         26,
       ),
     );

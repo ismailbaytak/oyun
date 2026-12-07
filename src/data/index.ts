@@ -2,13 +2,29 @@ import skillsJson from './skills.json';
 import charactersJson from './characters.json';
 import itemsJson from './items.json';
 import mapsJson from './maps.json';
+import { shardId } from '../shards';
 import { statsAtLevel } from '../leveling';
-import { GEAR_SLOTS, GEAR_TIERS, gearId, generateGearItems } from '../gear';
+ 
+import { GEAR_SLOTS, GEAR_TIERS, gearId, generateGearItems, variantsOf } from '../gear';
 import type { CharacterDef, ItemDef, MapDef, SkillDef, StatBonus, Team, Unit } from '../battle/types';
 
 const skills = skillsJson as unknown as SkillDef[];
 const characters = charactersJson as unknown as CharacterDef[];
-const items = [...(itemsJson as unknown as ItemDef[]), ...generateGearItems()];
+// Her oynanabilir karakter için bir "parça" eşyası (kilit açma ve yıldız yükseltme)
+const shardItems: ItemDef[] = characters
+  .filter((c) => c.playable)
+  .map(
+    (c): ItemDef => ({
+      id: shardId(c.id),
+      name: `${c.name} Parçası`,
+      type: 'shard',
+      rarity: 'rare',
+      characterId: c.id,
+      description: 'Karakteri açmak ve yıldız seviyesini yükseltmek için kullanılır',
+    }),
+  );
+
+const items = [...(itemsJson as unknown as ItemDef[]), ...generateGearItems(), ...shardItems];
 const maps = mapsJson as unknown as MapDef[];
 
 export const toColorNumber = (hex: string): number => parseInt(hex.replace('#', ''), 16);
@@ -23,6 +39,10 @@ export function getCharacter(id: string): CharacterDef | undefined {
 
 export function getPlayableCharacters(): CharacterDef[] {
   return characters.filter((c) => c.playable);
+}
+// Oyuna açık başlayan karakterlerin kimlikleri
+export function getStarterIds(): string[] {
+  return characters.filter((c) => c.starter).map((c) => c.id);
 }
 export function getCharacters(): CharacterDef[] {
   return characters;
@@ -63,12 +83,13 @@ export function createUnit(
   team: Team,
   bonus: StatBonus = {},
   level = 1,
+  stars = 1,
 ): Unit {
   const c = getCharacter(characterId);
   if (!c) throw new Error(`Karakter bulunamadı: ${characterId}`);
 
   const lv = Math.max(1, Math.floor(level));
-  const base = statsAtLevel(c, lv);
+    const base = statsAtLevel(c, lv, stars);
   const maxHp = base.maxHp + (bonus.maxHp ?? 0);
 
   return {
@@ -208,8 +229,10 @@ export function rollItemDrops(
   cfg.chances.forEach((chance, i) => {
     if (rng() >= chance + (i === 0 ? milestone : 0)) return;
     const level = pickTier(tiers, stage, rng);
-    const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
-    const id = gearId(slot, level);
+     const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
+    const variants = variantsOf(slot);
+    const variant = variants[Math.floor(rng() * variants.length)];
+    const id = gearId(slot, variant.id, level);
     result[id] = (result[id] ?? 0) + 1;
   });
   return result;

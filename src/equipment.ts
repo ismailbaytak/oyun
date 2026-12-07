@@ -1,9 +1,11 @@
+import { CLASS_LABELS } from './classes';
 import { getCharacter, getItem } from './data';
 import {
   GEAR_TIERS,
   GOLD_MAX_PLUS,
   MAX_PLUS,
   REQUIRE_CHARACTER_LEVEL,
+  SHARED_VARIANT,
   computeBonus,
   goldCost,
   sellPrice,
@@ -52,7 +54,12 @@ export interface UpgradeResult extends ActionResult {
 // Eşyanın belirli + seviyesindeki stat bonusu
 export function bonusAtLevel(item: ItemDef, plus: number): StatBonus {
   if (!item.slot || item.itemLevel === undefined) return {};
-  return computeBonus(item.slot, item.itemLevel, plus);
+  return computeBonus(item.slot, item.variant ?? SHARED_VARIANT, item.itemLevel, plus);
+}
+
+// Karakterin sınıfı eşyanın sınıf şartına uyuyor mu (şart yoksa herkes kullanır)
+export function canClassUse(item: ItemDef, characterId: string): boolean {
+  return !item.classId || getCharacter(characterId)?.class === item.classId;
 }
 
 export function formatBonus(bonus: StatBonus): string {
@@ -107,7 +114,11 @@ export function equip(characterId: string, uid: string): ActionResult {
   const item = inst ? getItem(inst.itemId) : undefined;
   const slot = item?.slot;
   if (!inst || !item || !slot) return { ok: false, message: 'Eşya bulunamadı' };
-
+  // Sınıf şartı
+  if (!canClassUse(item, characterId)) {
+    const label = item.classId ? CLASS_LABELS[item.classId] : '';
+    return { ok: false, message: `Bu eşya sadece ${label} sınıfı içindir` };
+  }
   // Karakter seviyesi şartı
   const level = getLevelState(save, characterId).level;
   if (REQUIRE_CHARACTER_LEVEL && item.itemLevel !== undefined && level < item.itemLevel) {

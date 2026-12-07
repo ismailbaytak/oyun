@@ -37,19 +37,13 @@ export class MenuScene extends Phaser.Scene {
       .text(640, 304, GAME_TAGLINE, { fontSize: '22px', color: TEXT.muted })
       .setOrigin(0.5);
 
-       createButton(
-      this,
-      640,
-      380,
-      'Başla',
-      () => this.scene.start('Select', { team: loadSave().lastTeam }),
-      32,
-    );
-    createButton(this, 640, 442, 'Karakterler', () => this.scene.start('Character'), 24);
-    createButton(this, 640, 499, 'Seviye Atlat', () => this.scene.start('Level'), 24);
-    createButton(this, 640, 556, 'Ekipman İşlemleri', () => this.scene.start('Workshop'), 24);
-    createButton(this, 640, 613, 'Envanter', () => this.scene.start('Inventory'), 24);
-    createButton(this, 640, 670, 'Ayarlar', () => this.scene.start('Settings'), 24);
+    createButton(this, 640, 365, 'Başla', () => this.scene.start('ModeSelect'), 32);
+    createButton(this, 640, 425, 'Kahramanlar', () => this.scene.start('Heroes'), 22);
+    createButton(this, 640, 477, 'Karakterler', () => this.scene.start('Character'), 22);
+    createButton(this, 640, 529, 'Seviye Atlat', () => this.scene.start('Level'), 22);
+    createButton(this, 640, 581, 'Ekipman İşlemleri', () => this.scene.start('Workshop'), 22);
+    createButton(this, 640, 633, 'Envanter', () => this.scene.start('Inventory'), 22);
+    createButton(this, 640, 685, 'Ayarlar', () => this.scene.start('Settings'), 22);
   }
 
   // Yavaşça dönen rün amblemi

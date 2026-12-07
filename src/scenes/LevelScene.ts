@@ -4,12 +4,13 @@ import { getCharacter, getItems, getPlayableCharacters } from '../data';
 import { RARITY_COLORS } from '../equipment';
 import { addPortrait } from '../gfx/portrait';
 import { MAX_CHAR_LEVEL, expToNext, statsAtLevel } from '../leveling';
-import { getLevelState, giveFruit } from '../progression';
+ 
 import { loadSave } from '../save';
 import type { SaveData } from '../save';
 import { COLORS, FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import { addPanel, addTitle } from '../ui/panel';
+import { getLevelState, getStars, getUnlockedCharacters, giveFruit } from '../progression';
 
 const fmt = (n: number) => n.toLocaleString('tr-TR');
 
@@ -23,7 +24,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   init(data?: { charId?: string }) {
-    this.charId = data?.charId ?? getPlayableCharacters()[0].id;
+    this.charId = data?.charId ?? getUnlockedCharacters()[0].id;
   }
 
   create() {
@@ -61,7 +62,7 @@ export class LevelScene extends Phaser.Scene {
   }
 
   private drawGrid(save: SaveData) {
-    getPlayableCharacters().forEach((def, i) => {
+    getUnlockedCharacters(save).forEach((def, i) => {
       const x = 160 + (i % 6) * 192;
       const y = 95 + Math.floor(i / 6) * 48;
       const selected = def.id === this.charId;
@@ -138,8 +139,9 @@ export class LevelScene extends Phaser.Scene {
     );
 
     // Şu anki ve sonraki seviye statları
-    const cur = statsAtLevel(def, state.level);
-    const next = maxed ? cur : statsAtLevel(def, state.level + 1);
+    const stars = getStars(save, this.charId);
+    const cur = statsAtLevel(def, state.level, stars);
+    const next = maxed ? cur : statsAtLevel(def, state.level + 1, stars);
     const head = { fontSize: '14px', fontStyle: '700', color: TEXT.muted };
     this.track(this.add.text(200, 430, 'ŞU AN', head));
     this.track(this.add.text(300, 430, 'SONRAKİ SEVİYE', head));

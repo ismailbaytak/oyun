@@ -26,3 +26,36 @@ export function drawLock(g: Phaser.GameObjects.Graphics, x: number, y: number, c
   g.arc(x, y - 2, 6, Math.PI, 0, false);
   g.strokePath();
 }
+function starPoints(cx: number, cy: number, radius: number): { x: number; y: number }[] {
+  const points: { x: number; y: number }[] = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? radius : radius * 0.45;
+    points.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+  }
+  return points;
+}
+
+// Yan yana `total` yıldız çizer; ilk `filled` tanesi dolu, kalanlar boş çerçeve
+export function drawStars(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  filled: number,
+  total: number,
+  size: number,
+  gap = size * 2.4,
+) {
+  for (let i = 0; i < total; i++) {
+    const points = starPoints(x + i * gap, y, size);
+    if (i < filled) {
+      g.fillStyle(0xf2b950, 1);
+      g.fillPoints(points, true);
+      g.lineStyle(1.5, 0xb9852a, 1);
+      g.strokePoints(points, true);
+    } else {
+      g.lineStyle(2, 0x5c5f8a, 1);
+      g.strokePoints(points, true);
+    }
+  }
+}

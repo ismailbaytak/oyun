@@ -7,16 +7,19 @@ import { addBackground } from './gfx/backgrounds';
 import { installTextDefaults } from './theme';
 import { PreloadScene } from './scenes/PreloadScene';
 import { MenuScene } from './scenes/MenuScene';
+import { ModeSelectScene } from './scenes/ModeSelectScene';
 import { SelectScene } from './scenes/SelectScene';
 import { MapSelectScene } from './scenes/MapSelectScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
+import { DungeonSelectScene } from './scenes/DungeonSelectScene';
 import { BattleScene } from './scenes/BattleScene';
+import { PauseScene } from './scenes/PauseScene';
 import { InventoryScene } from './scenes/InventoryScene';
 import { CharacterScene } from './scenes/CharacterScene';
-import { LevelScene } from './scenes/LevelScene';
 import { WorkshopScene } from './scenes/WorkshopScene';
+import { LevelScene } from './scenes/LevelScene';
+import { HeroesScene } from './scenes/HeroesScene';
 import { SettingsScene } from './scenes/SettingsScene';
-import { PauseScene } from './scenes/PauseScene';
 
 installTextDefaults();
 
@@ -33,15 +36,18 @@ const game = new Phaser.Game({
   scene: [
     PreloadScene,
     MenuScene,
-    SelectScene,
+    ModeSelectScene,
     MapSelectScene,
     StageSelectScene,
+    DungeonSelectScene,
+    SelectScene,
     BattleScene,
     PauseScene,
     InventoryScene,
     CharacterScene,
     WorkshopScene,
     LevelScene,
+    HeroesScene,
     SettingsScene,
   ],
 });

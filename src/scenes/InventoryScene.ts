@@ -4,11 +4,11 @@ import { RARITY_COLORS, SLOT_LABELS, bonusAtLevel, formatBonus } from '../equipm
 import { loadSave } from '../save';
 import { TEXT } from '../theme';
 import { createButton } from '../ui/button';
-import { addPanel, addTitle } from '../ui/panel';
 import { addGoldBadge } from '../ui/gold';
+import { addPanel, addTitle } from '../ui/panel';
 import type { ItemDef } from '../battle/types';
 
-const MAX_ROWS = 13;
+const PER_PAGE = 13;
 
 interface Row {
   item: ItemDef;
@@ -18,8 +18,14 @@ interface Row {
 }
 
 export class InventoryScene extends Phaser.Scene {
+  private page = 0;
+
   constructor() {
     super('Inventory');
+  }
+
+  init(data?: { page?: number }) {
+    this.page = data?.page ?? 0;
   }
 
   create() {
@@ -28,8 +34,8 @@ export class InventoryScene extends Phaser.Scene {
 
     const save = loadSave();
     addGoldBadge(this, 1090, 44, save.gold);
-    const rows: Row[] = [];
 
+    const rows: Row[] = [];
     for (const item of getItems()) {
       if (item.type === 'equipment') {
         const levels = new Map<number, number>();
@@ -68,14 +74,19 @@ export class InventoryScene extends Phaser.Scene {
       this.add.text(580, 148, 'DETAY', head);
     }
 
-    rows.slice(0, MAX_ROWS).forEach((row, i) => {
+    const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+    this.page = Math.min(this.page, pages - 1);
+
+    rows.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE).forEach((row, i) => {
       const y = 178 + i * 34;
       const type =
         row.item.type === 'equipment'
           ? (SLOT_LABELS[row.item.slot ?? ''] ?? 'Ekipman')
           : row.item.type === 'fruit'
             ? 'Meyve'
-            : 'Malzeme';
+            : row.item.type === 'shard'
+              ? 'Parça'
+              : 'Malzeme';
 
       this.add.text(100, y, row.label, {
         fontSize: '20px',
@@ -88,5 +99,30 @@ export class InventoryScene extends Phaser.Scene {
     });
 
     createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
+    
+
+    if (pages > 1) {
+      createButton(
+        this,
+        560,
+        676,
+        '<',
+        () => this.scene.restart({ page: Math.max(0, this.page - 1) }),
+        20,
+        50,
+      );
+      this.add
+        .text(640, 676, `Sayfa ${this.page + 1}/${pages}`, { fontSize: '17px', color: TEXT.muted })
+        .setOrigin(0.5);
+      createButton(
+        this,
+        720,
+        676,
+        '>',
+        () => this.scene.restart({ page: Math.min(pages - 1, this.page + 1) }),
+        20,
+        50,
+      );
+    }
   }
 }

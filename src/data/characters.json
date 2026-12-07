@@ -1,118 +1,12 @@
 [
-  {
-    "id": "knight",
-    "name": "Savaşçı",
-    "color": "#4cc9f0",
-    "playable": true,
-    "maxHp": 120,
-    "atk": 20,
-    "def": 10,
-    "spd": 8,
-    "skills": [
-      "strike",
-      "heavy-blow",
-      "stun-blow",
-      "war-cry"
-    ]
-  },
-  {
-    "id": "archer",
-    "name": "Okçu",
-    "color": "#90be6d",
-    "playable": true,
-    "maxHp": 80,
-    "atk": 24,
-    "def": 5,
-    "spd": 14,
-    "crit": 0.2,
-    "skills": [
-      "arrow",
-      "venom-arrow",
-      "volley"
-    ]
-  },
-  {
-    "id": "mage",
-    "name": "Büyücü",
-    "color": "#b5179e",
-    "playable": true,
-    "maxHp": 70,
-    "atk": 28,
-    "def": 3,
-    "spd": 10,
-    "crit": 0.15,
-    "skills": [
-      "arcane-bolt",
-      "fireball",
-      "meteor",
-      "weaken"
-    ]
-  },
-  {
-    "id": "goblin",
-    "name": "Goblin",
-    "color": "#f72585",
-    "maxHp": 70,
-    "atk": 18,
-    "def": 4,
-    "spd": 12,
-    "skills": [
-      "strike",
-      "venom-arrow"
-    ]
-  },
-  {
-    "id": "orc",
-    "name": "Ork",
-    "color": "#e63946",
-    "maxHp": 140,
-    "atk": 22,
-    "def": 9,
-    "spd": 6,
-    "skills": [
-      "strike",
-      "heavy-blow",
-      "stun-blow"
-    ]
-  },
-  {
-    "id": "wolf",
-    "name": "Kurt",
-    "color": "#adb5bd",
-    "maxHp": 60,
-    "atk": 20,
-    "def": 2,
-    "spd": 16,
-    "skills": [
-      "strike",
-      "bite"
-    ]
-  },
-  {
-    "id": "skeleton",
-    "name": "İskelet",
-    "color": "#dee2e6",
-    "maxHp": 90,
-    "atk": 19,
-    "def": 8,
-    "spd": 7,
-    "skills": [
-      "strike",
-      "weaken"
-    ]
-  },
-  {
-    "id": "golem",
-    "name": "Taş Golem",
-    "color": "#a68a64",
-    "maxHp": 150,
-    "atk": 20,
-    "def": 10,
-    "spd": 4,
-    "skills": [
-      "strike",
-      "heavy-blow",
-      "stun-blow"
-    ]
-  } 
+  { "id": "knight", "name": "Savaşçı", "color": "#4cc9f0", "playable": true, "starter": true, "class": "warrior", "maxHp": 120, "atk": 20, "def": 10, "spd": 8, "skills": ["strike", "heavy-blow", "stun-blow", "war-cry"] },
+  { "id": "archer", "name": "Okçu", "color": "#90be6d", "playable": true, "starter": true, "class": "archer", "maxHp": 80, "atk": 24, "def": 5, "spd": 14, "crit": 0.2, "skills": ["arrow", "venom-arrow", "volley"] },
+  { "id": "mage", "name": "Büyücü", "color": "#b5179e", "playable": true, "starter": true, "class": "mage", "maxHp": 70, "atk": 28, "def": 3, "spd": 10, "crit": 0.15, "skills": ["arcane-bolt", "fireball", "meteor", "weaken"] },
+  { "id": "goblin-warrior", "name": "Goblin Savaşçı", "color": "#6a994e", "playable": true, "class": "warrior", "look": { "head": "ears", "hold": "sword", "skin": "#7fb069" }, "maxHp": 100, "atk": 22, "def": 7, "spd": 11, "crit": 0.1, "skills": ["strike", "goblin-ambush", "goblin-leech"] },
+  { "id": "goblin", "name": "Goblin", "color": "#f72585", "maxHp": 70, "atk": 18, "def": 4, "spd": 12, "skills": ["strike", "venom-arrow"] },
+  { "id": "orc", "name": "Ork", "color": "#e63946", "maxHp": 140, "atk": 22, "def": 9, "spd": 6, "skills": ["strike", "heavy-blow", "stun-blow"] },
+  { "id": "wolf", "name": "Kurt", "color": "#adb5bd", "maxHp": 60, "atk": 20, "def": 2, "spd": 16, "skills": ["strike", "bite"] },
+  { "id": "skeleton", "name": "İskelet", "color": "#dee2e6", "maxHp": 90, "atk": 19, "def": 8, "spd": 7, "skills": ["strike", "weaken"] },
+  { "id": "golem", "name": "Taş Golem", "color": "#a68a64", "maxHp": 150, "atk": 20, "def": 10, "spd": 4, "skills": ["strike", "heavy-blow", "stun-blow"] },
+  { "id": "goblin-king", "name": "Goblin Kralı", "color": "#c9a227", "size": 1.25, "look": { "head": "horns", "hold": "club", "skin": "#7fb069" }, "maxHp": 420, "atk": 24, "def": 11, "spd": 9, "skills": ["strike", "heavy-blow", "stun-blow", "war-cry"] }
 ]

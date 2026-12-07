@@ -22,6 +22,8 @@ export interface SkillDef {
   description: string;
   accuracy?: number; // 0-1 arası, varsayılan 1 (sadece hasar yeteneklerinde)
   effects?: StatusApply[];
+  critChance?: number; // varsa bu yetenekte kritik şansı (karakterinkiyle yüksek olan geçerli)
+  lifesteal?: number; // verilen hasarın bu oranı kadar kullanıcı iyileşir (0.05 = %5)
 }
 
 export interface CharacterDef {
@@ -34,6 +36,9 @@ export interface CharacterDef {
   spd: number;
   crit?: number; // kritik şansı, varsayılan 0.1
   playable?: boolean; // oyuncu takımı seçiminde görünür mü
+  class?: CharacterClass; // sınıf; sınıfa özel eşyalar buna göre takılır
+  size?: number; // savaşta çizim boyutu çarpanı (boss'lar için), varsayılan 1
+  starter?: boolean; // true ise oyuna açık başlanır
   skills: string[];
   sprite?: SpriteDef;
   look?: Look;
@@ -80,6 +85,7 @@ export interface ActionResult {
   skill: SkillDef;
   hits: HitResult[];
   selfApplied: StatusType[]; // kullanıcıya uygulanan etkiler
+  selfHeal: number; // can çalma ile kullanıcıya dönen can
 }
 
 // Bir birimin sırası başlarken olanlar
@@ -89,7 +95,7 @@ export interface TurnStart {
   died: boolean; // zehirden öldü mü
   stunned: boolean; // sersemlemiş, sırasını kaybediyor
 }
-export type ItemType = 'equipment' | 'material' | 'fruit';
+export type ItemType = 'equipment' | 'material' | 'fruit' | 'shard';
 export type EquipSlot = 'weapon' | 'armor' | 'accessory';
 export type Rarity = 'common' | 'rare' | 'epic';
 
@@ -103,6 +109,9 @@ export interface ItemDef {
   bonus?: StatBonus;
   exp?: number;
   itemLevel?: number;
+  variant?: string; // ekipman çeşidi: 'warrior' | 'mage' | 'archer' | 'all' (ortak)
+  classId?: CharacterClass; // varsa sadece bu sınıf takabilir
+  characterId?: string;
 }
 
 export interface DropDef {
@@ -124,7 +133,13 @@ export interface ItemDropConfig {
   lookAhead: number; // bölüm numarasından en fazla kaç seviye yüksek eşya düşebilir
   lookBehind: number; // en fazla kaç seviye düşük eşya düşebilir
 }
-
+export interface ShardDropConfig {
+  pool: { characterId: string; weight: number }[]; // parçası düşebilecek karakterler
+  chances: number[]; // her biri ayrı bir "parça düşer mi" zarı
+  min: number; // düşen parça adedi (en az)
+  max: number; // en çok
+  milestoneMultiplier?: number; // 5'in katı bölümlerde adet çarpanı
+}
 export interface MapDef {
   id: string;
   name: string;
@@ -138,6 +153,9 @@ export interface MapDef {
   gold?: { base: number; exponent: number }; // bölüm n altını = base × n^exponent
   itemDrops?: ItemDropConfig; // bölüme göre seviyeli ekipman düşmesi
   unlock?: { mapId: string; stage: number }; // bu haritanın açılma şartı
+  dungeon?: boolean; // zindan etiketi gösterilir
+  enemyLevelOffset?: number; // düşman seviyesi = bölüm numarası + offset
+  shards?: ShardDropConfig; // karakter parçası düşme ayarı
   drops: DropDef[]; // her bölüm sonunda ayrıca çalışan sabit düşme tablosu
 }
 export type StatBonus = Partial<Record<'maxHp' | 'atk' | 'def' | 'spd', number>>;
@@ -158,4 +176,28 @@ export interface Look {
   head?: 'helm' | 'hat' | 'hood' | 'horns' | 'ears' | 'none';
   hold?: 'sword' | 'dagger' | 'staff' | 'bow' | 'shield' | 'club' | 'none';
   skin?: string; // '#rrggbb'
+}
+export type CharacterClass = 'warrior' | 'mage' | 'archer';
+// Bir savaşın nereye ait olduğu: harita bölümü ya da zindan
+export type BattleTarget =
+  | { kind: 'map'; mapId: string; stage: number }
+  | { kind: 'dungeon'; dungeonId: string };
+
+export interface DungeonRewards {
+  gold: { min: number; max: number }; // her zaman düşer
+  item?: { chance: number; lookAhead: number; lookBehind: number }; // seviyeli ekipman şansı
+  shards?: { characterId: string; chance: number; min: number; max: number }[];
+}
+
+export interface DungeonDef {
+  id: string;
+  name: string;
+  description: string;
+  background?: string;
+  minLevel: number; // takımdaki her karakterin en az seviyesi
+  cooldownMinutes: number; // temizlendikten sonra tekrar girmek için bekleme
+  enemyLevel: number;
+  bossLevelBonus?: number; // son dalgadaki (boss) düşmanlara eklenen seviye
+  waves: string[][];
+  rewards: DungeonRewards;
 }

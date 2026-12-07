@@ -1,24 +1,22 @@
 import Phaser from 'phaser';
+import { battleStartData, pickerScene } from '../battle/target';
 import { FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import { addPanel } from '../ui/panel';
+import type { BattleTarget } from '../battle/types';
 
 interface PauseData {
   team: string[];
-  mapId: string;
-  stage: number;
-  title: string; // "Goblin Ormanı - Bölüm 3 - Dalga 2/3"
-  pickScene: 'StageSelect' | 'MapSelect'; // "Bölüm Seç" nereye gitsin
+  title: string; // "Goblin Zindanı - Dalga 2/3"
+  target: BattleTarget; // yeniden başlatma ve geri dönüş için
 }
 
 // Savaşın üstünde açılan duraklatma menüsü. Savaş sahnesi bu sırada dondurulmuştur.
 export class PauseScene extends Phaser.Scene {
   private info: PauseData = {
     team: [],
-    mapId: '',
-    stage: 1,
     title: '',
-    pickScene: 'MapSelect',
+    target: { kind: 'map', mapId: '', stage: 1 },
   };
 
   constructor() {
@@ -55,7 +53,7 @@ export class PauseScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const pickLabel = this.info.pickScene === 'StageSelect' ? 'Bölüm Seç' : 'Harita Seç';
+    const picker = pickerScene(this.info.target);
 
     createButton(this, 640, 305, 'Devam Et', () => this.resumeBattle(), 28, 260);
     createButton(
@@ -63,28 +61,15 @@ export class PauseScene extends Phaser.Scene {
       640,
       375,
       'Yeniden Başlat',
-      () =>
-        this.leave('Battle', {
-          team: this.info.team,
-          mapId: this.info.mapId,
-          stage: this.info.stage,
-        }),
+      () => this.leave('Battle', battleStartData(this.info.team, this.info.target)),
       22,
       260,
     );
-    createButton(
-      this,
-      640,
-      435,
-      pickLabel,
-      () => this.leave(this.info.pickScene, { team: this.info.team, mapId: this.info.mapId }),
-      22,
-      260,
-    );
+    createButton(this, 640, 435, picker.label, () => this.leave(picker.key, picker.data), 22, 260);
     createButton(this, 640, 495, 'Ana Menü', () => this.leave('Menu'), 22, 260);
 
     this.add
-      .text(640, 545, 'Çıkarsan bu bölümdeki ilerleme (dalga, can) kaybolur.', {
+      .text(640, 545, 'Çıkarsan bu savaştaki ilerleme (dalga, can) kaybolur.', {
         fontSize: '14px',
         color: TEXT.muted,
       })

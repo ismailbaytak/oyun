@@ -38,7 +38,7 @@ export class Battle {
   }
 
   currentUnit(): Unit {
-    for (;;) {
+    for (; ;) {
       const id = this.queue[0];
       if (id === undefined) {
         this.nextRound();
@@ -109,6 +109,22 @@ export class Battle {
     }
 
     const hits = targets.map((t) => this.resolveHit(actor, skill, t));
+    // Can çalma: verilen hasarın bir kısmı kullanıcıya döner
+    let selfHeal = 0;
+    if (skill.lifesteal) {
+      const dealt = hits.reduce(
+        (sum, h) => sum + (h.kind === 'damage' && !h.missed ? h.amount : 0),
+        0,
+      );
+      if (dealt > 0) {
+        const before = actor.hp;
+        actor.hp = Math.min(
+          actor.maxHp,
+          actor.hp + Math.max(1, Math.round(dealt * skill.lifesteal)),
+        );
+        selfHeal = actor.hp - before;
+      }
+    }
 
     // Kullanıcının eski durumları ve bekleme süreleri burada sayılır.
     // Yeni uygulanacak etkiler bundan sonra eklendiği için tam süre kalır.
@@ -141,7 +157,7 @@ export class Battle {
       }
     }
 
-    return { actorId: actor.id, skill, hits, selfApplied };
+    return { actorId: actor.id, skill, hits, selfApplied, selfHeal };
   }
 
   // Sıra bitişi: bekleme sürelerini ve durum sürelerini bir azaltır, sırayı ilerletir
@@ -203,7 +219,7 @@ export class Battle {
       };
     }
 
-    const crit = this.rng() < actor.crit;
+    const crit = this.rng() < Math.max(actor.crit, skill.critChance ?? 0);
     const raw =
       actor.atk * statMultiplier(actor, 'atk') * skill.power * (crit ? CRIT_MULTIPLIER : 1);
     const amount = Math.max(1, Math.round(raw - target.def * statMultiplier(target, 'def')));
