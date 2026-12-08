@@ -1,24 +1,18 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { CLASS_LABELS } from '../classes';
-import { getCharacter, getPlayableCharacters } from '../data';
-import { getDungeons } from '../dungeons';
+import { getCharacter, getItem, getPlayableCharacters } from '../data';
+import { SLOTS, SLOT_LABELS, getLoadoutBonus } from '../equipment';
 import { addPortrait } from '../gfx/portrait';
-import { statsAtLevel } from '../leveling';
-import {
-  getLevelState,
-  getStars,
-  getUnlockedCharacters,
-  shardCount,
-  starUp,
-  unlockWithShards,
-} from '../progression';
+import { MAX_CHAR_LEVEL, expToNext, statsAtLevel } from '../leveling';
+import { getLevelState, getStars, getUnlockedCharacters, shardCount } from '../progression';
 import { loadSave } from '../save';
 import type { SaveData } from '../save';
-import { MAX_STARS, START_STARS, UNLOCK_COST, starCost } from '../shards';
+import { MAX_STARS, UNLOCK_COST, starCost } from '../shards';
 import { COLORS, FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import { drawLock, drawStars } from '../ui/icons';
+import { drawEmptySlot, drawItemTile } from '../ui/itemTile';
 import { addPanel, addTitle } from '../ui/panel';
 
 const COLS = 6;
@@ -27,7 +21,9 @@ const CARD_H = 84;
 const GAP = 10;
 const X0 = 640 - (COLS * CARD_W + (COLS - 1) * GAP) / 2 + CARD_W / 2;
 const Y0 = 138;
+const fmt = (n: number) => n.toLocaleString('tr-TR');
 
+// Kahramanlar merkezi: kahramanları listeler, Yıldız / Ekipman / Seviye sayfalarına yönlendirir
 export class HeroesScene extends Phaser.Scene {
   private charId = '';
   private message = '';
@@ -71,17 +67,21 @@ export class HeroesScene extends Phaser.Scene {
     );
   }
 
-  // Üstte tüm karakterler: kilitliler kararmış, açıklar yıldızlı
+  // Üstte kahramanlar: açıklar önde, kilitliler kararmış
   private drawGrid(save: SaveData) {
-    getPlayableCharacters().forEach((def, i) => {
+    const heroes = [...getPlayableCharacters()].sort(
+      (a, b) => Number(save.unlocked.includes(b.id)) - Number(save.unlocked.includes(a.id)),
+    );
+
+    heroes.forEach((def, i) => {
       const x = X0 + (i % COLS) * (CARD_W + GAP);
       const y = Y0 + Math.floor(i / COLS) * (CARD_H + GAP);
       const unlocked = save.unlocked.includes(def.id);
+      const selected = def.id === this.charId;
       const stars = getStars(save, def.id);
       const have = shardCount(save, def.id);
-      const cost = unlocked ? starCost(stars) : UNLOCK_COST;
-      const ready = cost !== null && have >= cost;
-      const selected = def.id === this.charId;
+      const goal = unlocked ? starCost(stars) : UNLOCK_COST;
+      const ready = goal !== null && have >= goal;
 
       const bg = this.track(
         this.add
@@ -112,14 +112,19 @@ export class HeroesScene extends Phaser.Scene {
       else drawLock(g, x - 26, y - 1, 0x6b6f9c);
 
       this.track(
-        this.add.text(x - 34, y + 15, cost === null ? 'MAKS' : `Parça ${have}/${cost}`, {
-          fontSize: '13px',
-          fontStyle: '700',
-          color: ready ? TEXT.good : TEXT.muted,
-        }),
+        this.add.text(
+          x - 34,
+          y + 15,
+          unlocked ? `Sv ${getLevelState(save, def.id).level}` : `Parça ${have}/${UNLOCK_COST}`,
+          {
+            fontSize: '13px',
+            fontStyle: '700',
+            color: unlocked ? TEXT.accent : ready ? TEXT.good : TEXT.muted,
+          },
+        ),
       );
 
-      // Açılabilir ya da yükseltilebilir kartta yeşil nokta
+      // Kilit açmaya ya da yıldız yükseltmeye yetecek parça varsa yeşil nokta
       if (ready) {
         g.fillStyle(0x7ee8a2, 1);
         g.fillCircle(x + CARD_W / 2 - 12, y - CARD_H / 2 + 12, 5);
@@ -127,19 +132,21 @@ export class HeroesScene extends Phaser.Scene {
     });
   }
 
-  // Altta seçili karakter: güç, parça ilerlemesi ve açma/yıldız yükseltme
+  // Altta seçili kahramanın özeti ve sayfalara yönlendiren düğmeler
   private drawDetail(save: SaveData) {
     const def = getCharacter(this.charId);
     if (!def) return;
 
     const unlocked = save.unlocked.includes(def.id);
-    const stars = unlocked ? getStars(save, def.id) : START_STARS;
-    const level = unlocked ? getLevelState(save, def.id).level : 1;
+    const stars = getStars(save, def.id);
+    const state = getLevelState(save, def.id);
     const have = shardCount(save, def.id);
-    const cost = unlocked ? starCost(stars) : UNLOCK_COST;
-    const ready = cost !== null && have >= cost;
+    const goal = unlocked ? starCost(stars) : UNLOCK_COST;
+    const starReady = goal !== null && have >= goal;
+    const maxed = state.level >= MAX_CHAR_LEVEL;
+    const hasFruit = Object.keys(save.inventory).some((id) => getItem(id)?.type === 'fruit');
 
-    // Sol: karakter, sınıf ve yıldızlar
+    // Sol: görsel, ad, sınıf, yıldızlar ve ilerleme çubuğu
     const portrait = this.track(addPortrait(this, def, 120, 530, 150));
     if (!unlocked) portrait.setTint(0x2a2d4a);
 
@@ -154,128 +161,148 @@ export class HeroesScene extends Phaser.Scene {
     this.track(
       this.add.text(
         215,
-        476,
-        `${def.class ? CLASS_LABELS[def.class] : '-'}  |  ${unlocked ? `Sv ${level}` : 'Kilitli'}`,
+        474,
+        `${def.class ? CLASS_LABELS[def.class] : '-'}  |  ${unlocked ? `Sv ${state.level}` : 'Kilitli'}`,
         { fontSize: '16px', color: TEXT.muted },
       ),
     );
     const starGfx = this.track(this.add.graphics());
-    drawStars(starGfx, 228, 522, unlocked ? stars : 0, MAX_STARS, 14, 36);
+    drawStars(starGfx, 228, 512, unlocked ? stars : 0, MAX_STARS, 14, 36);
 
-    // Orta: parça ilerlemesi ve düğme
-    this.track(
-      this.add.text(420, 436, 'PARÇALAR', {
-        fontFamily: FONT_TITLE,
-        fontStyle: '700',
-        fontSize: '15px',
-        color: TEXT.muted,
-      }),
-    );
-    this.track(
-      this.add.text(420, 456, cost === null ? 'MAKSİMUM' : `${have} / ${cost}`, {
-        fontSize: '28px',
-        fontStyle: '700',
-        color: ready ? TEXT.good : TEXT.main,
-      }),
-    );
-    const description =
-      cost === null
-        ? 'Karakter maksimum yıldıza ulaştı'
-        : unlocked
-          ? `${stars + 1}. yıldız için ${cost} parça gerekir`
-          : `Karakteri açmak için ${cost} parça gerekir`;
-    this.track(
-      this.add.text(420, 496, description, {
-        fontSize: '15px',
-        color: TEXT.muted,
-        wordWrap: { width: 380 },
-      }),
-    );
-
-    const ratio = cost === null ? 1 : Math.min(1, have / cost);
+    // Açıkta tecrübe, kilitlide parça ilerlemesi
+    const need = expToNext(state.level);
+    const ratio = unlocked
+      ? maxed
+        ? 1
+        : Math.min(1, state.exp / need)
+      : Math.min(1, have / UNLOCK_COST);
+    const barLabel = unlocked
+      ? maxed
+        ? 'MAKSİMUM SEVİYE'
+        : `EXP ${fmt(state.exp)} / ${fmt(need)}`
+      : `Parça ${have} / ${UNLOCK_COST}`;
+    this.track(this.add.text(215, 536, barLabel, { fontSize: '14px', color: TEXT.muted }));
     const bar = this.track(this.add.graphics());
     bar.fillStyle(0x0b0c1e, 1);
-    bar.fillRoundedRect(420, 540, 380, 14, 7);
+    bar.fillRoundedRect(215, 558, 170, 10, 5);
     if (ratio > 0) {
-      bar.fillStyle(ready ? 0x7ee8a2 : COLORS.accent2, 1);
-      bar.fillRoundedRect(420, 540, Math.max(14, 380 * ratio), 14, 7);
+      bar.fillStyle(unlocked ? COLORS.accent2 : COLORS.accent, 1);
+      bar.fillRoundedRect(215, 558, Math.max(10, 170 * ratio), 10, 5);
     }
-    bar.lineStyle(2, COLORS.border, 1);
-    bar.strokeRoundedRect(420, 540, 380, 14, 7);
+    bar.lineStyle(1.5, COLORS.border, 1);
+    bar.strokeRoundedRect(215, 558, 170, 10, 5);
 
-    const label =
-      cost === null
-        ? 'Maksimum yıldız'
-        : unlocked
-          ? `Yıldız Yükselt (${cost})`
-          : `Karakteri Aç (${cost})`;
+    // Orta: takılı ekipmanlar ve statlar (kilitli kahramanda bilgi notu)
+    if (unlocked) {
+      this.track(
+        this.add.text(420, 436, 'EKİPMAN', {
+          fontFamily: FONT_TITLE,
+          fontStyle: '700',
+          fontSize: '15px',
+          color: TEXT.muted,
+        }),
+      );
+
+      SLOTS.forEach((slot, i) => {
+        const x = 456 + i * 100;
+        const y = 516;
+        const uid = save.loadouts[def.id]?.[slot];
+        const inst = uid ? save.equipment.find((e) => e.uid === uid) : undefined;
+        const item = inst ? getItem(inst.itemId) : undefined;
+
+        const objects =
+          item && inst
+            ? drawItemTile(this, x, y, item, inst, { size: 72 })
+            : drawEmptySlot(this, x, y, slot, {
+                size: 72,
+                variant: slot === 'weapon' ? def.class : undefined,
+              });
+        objects.forEach((o) => this.track(o));
+
+        this.track(
+          this.add
+            .text(x, y + 48, SLOT_LABELS[slot].toLocaleUpperCase('tr-TR'), {
+              fontSize: '12px',
+              fontStyle: '700',
+              color: TEXT.muted,
+            })
+            .setOrigin(0.5),
+        );
+      });
+
+      const base = statsAtLevel(def, state.level, stars);
+      const bonus = getLoadoutBonus(def.id, save);
+      const cell = (label: string, value: number, extra?: number) =>
+        `${label} ${value + (extra ?? 0)}${extra ? ` (+${extra})` : ''}`;
+      this.track(
+        this.add.text(
+          420,
+          588,
+          [
+            `${cell('Can', base.maxHp, bonus.maxHp)}    ${cell('Saldırı', base.atk, bonus.atk)}`,
+            `${cell('Savunma', base.def, bonus.def)}    ${cell('Hız', base.spd, bonus.spd)}`,
+          ],
+          { fontSize: '15px', color: '#cccccc', lineSpacing: 6 },
+        ),
+      );
+    } else {
+      this.track(
+        this.add.text(
+          420,
+          470,
+          [
+            'Bu kahraman henüz kilitli.',
+            `Açmak için ${UNLOCK_COST} parça gerekir.`,
+            'Parçaları zindanlardan kazanabilirsin.',
+          ],
+          { fontSize: '17px', color: TEXT.muted, lineSpacing: 8 },
+        ),
+      );
+    }
+
+    // Sağ: sayfalara yönlendiren düğmeler
     this.track(
-      createButton(
+      this.add
+        .text(1040, 436, 'İŞLEMLER', {
+          fontFamily: FONT_TITLE,
+          fontStyle: '700',
+          fontSize: '15px',
+          color: TEXT.muted,
+        })
+        .setOrigin(0.5),
+    );
+
+    const nav = (label: string, y: number, enabled: boolean, dot: boolean, key: string) => {
+      const button = createButton(
         this,
-        610,
-        596,
+        1040,
+        y,
         label,
         () => {
-          const result = unlocked ? starUp(def.id) : unlockWithShards(def.id);
-          this.message = result.message;
-          sfx(result.ok ? 'upgrade' : 'error');
-          this.render();
+          if (!enabled) {
+            this.message = 'Önce kahramanı açmalısın (Yıldız Sayfası)';
+            sfx('error');
+            this.render();
+            return;
+          }
+          this.scene.start(key, { charId: def.id });
         },
         20,
-        240,
-      ).setAlpha(ready ? 1 : 0.45),
-    );
+        300,
+      );
+      button.setAlpha(enabled ? 1 : 0.4);
+      this.track(button);
 
-    // Sağ: şu anki ve bir sonraki yıldızdaki güç
-    const current = statsAtLevel(def, level, stars);
-    const next = unlocked && cost !== null ? statsAtLevel(def, level, stars + 1) : null;
-
-    this.track(
-      this.add.text(880, 436, 'GÜÇ', {
-        fontFamily: FONT_TITLE,
-        fontStyle: '700',
-        fontSize: '15px',
-        color: TEXT.muted,
-      }),
-    );
-    const head = { fontSize: '13px', fontStyle: '700', color: TEXT.muted };
-    this.track(this.add.text(985, 440, unlocked ? 'ŞU AN' : 'BAŞLANGIÇ', head));
-    if (next) this.track(this.add.text(1070, 440, 'SONRAKİ YILDIZ', head));
-
-    const rows: [string, number, number | null][] = [
-      ['Can', current.maxHp, next?.maxHp ?? null],
-      ['Saldırı', current.atk, next?.atk ?? null],
-      ['Savunma', current.def, next?.def ?? null],
-      ['Hız', current.spd, next?.spd ?? null],
-    ];
-    rows.forEach(([name, now, after], i) => {
-      const y = 466 + i * 28;
-      this.track(this.add.text(880, y, name, { fontSize: '18px', color: TEXT.main }));
-      this.track(this.add.text(985, y, String(now), { fontSize: '18px', color: TEXT.main }));
-      if (after !== null) {
-        const same = after === now;
-        this.track(
-          this.add.text(1070, y, same ? '-' : `→ ${after} (+${after - now})`, {
-            fontSize: '18px',
-            color: same ? TEXT.muted : TEXT.good,
-          }),
-        );
+      // Yapılabilecek bir işlem varsa yeşil nokta
+      if (dot && enabled) {
+        const g = this.track(this.add.graphics());
+        g.fillStyle(0x7ee8a2, 1);
+        g.fillCircle(1040 + button.width / 2 - 10, y - button.height / 2 + 10, 6);
       }
-    });
+    };
 
-    // Parçanın düştüğü zindanlar
-     const sources = getDungeons()
-      .filter((d) => d.rewards.shards?.some((s) => s.characterId === def.id))
-      .map((d) => d.name);
-    this.track(
-      this.add.text(
-        880,
-        584,
-        sources.length > 0
-          ? `Nerede düşer: ${sources.join(', ')}`
-          : 'Bu karakterin parçası henüz hiçbir zindanda düşmüyor',
-        { fontSize: '13px', color: TEXT.muted, wordWrap: { width: 340 } },
-      ),
-    );
+    nav(unlocked ? 'Yıldız Sayfası' : 'Kilidi Aç (Yıldız Sayfası)', 470, true, starReady, 'Stars');
+    nav('Ekipman Sayfası', 536, unlocked, false, 'Character');
+    nav('Seviye Sayfası', 602, unlocked, hasFruit && !maxed, 'Level');
   }
 }

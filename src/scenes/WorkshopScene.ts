@@ -58,6 +58,7 @@ export class WorkshopScene extends Phaser.Scene {
   private page = 0;
   private selectedUid: string | null = null;
   private initialUid: string | null = null;
+  private returnCharId: string | undefined;
   private message = '';
   private pending: Pending | null = null;
   private dynamic: Phaser.GameObjects.GameObject[] = [];
@@ -69,8 +70,9 @@ export class WorkshopScene extends Phaser.Scene {
     super('Workshop');
   }
 
-  init(data?: { uid?: string }) {
+  init(data?: { uid?: string; charId?: string }) {
     this.initialUid = data?.uid ?? null;
+    this.returnCharId = data?.charId;
   }
 
   create() {
@@ -87,7 +89,14 @@ export class WorkshopScene extends Phaser.Scene {
     addTitle(this, 'Ekipman İşlemleri', 36);
     addPanel(this, 410, 375, 760, 500);
     addPanel(this, 1030, 375, 440, 500);
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('Character'), 20);
+    createButton(
+      this,
+      120,
+      676,
+      'Geri',
+      () => this.scene.start('Character', { charId: this.returnCharId }),
+      20,
+    );
 
     // Karakter ekranından bir eşyayla gelindiyse onun sayfasını aç
     if (this.selectedUid) {

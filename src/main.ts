@@ -19,6 +19,7 @@ import { CharacterScene } from './scenes/CharacterScene';
 import { WorkshopScene } from './scenes/WorkshopScene';
 import { LevelScene } from './scenes/LevelScene';
 import { HeroesScene } from './scenes/HeroesScene';
+import { StarScene } from './scenes/StarScene';
 import { SettingsScene } from './scenes/SettingsScene';
 
 installTextDefaults();
@@ -48,6 +49,7 @@ const game = new Phaser.Game({
     WorkshopScene,
     LevelScene,
     HeroesScene,
+    StarScene,
     SettingsScene,
   ],
 });

@@ -37,13 +37,10 @@ export class MenuScene extends Phaser.Scene {
       .text(640, 304, GAME_TAGLINE, { fontSize: '22px', color: TEXT.muted })
       .setOrigin(0.5);
 
-    createButton(this, 640, 365, 'Başla', () => this.scene.start('ModeSelect'), 32);
-    createButton(this, 640, 425, 'Kahramanlar', () => this.scene.start('Heroes'), 22);
-    createButton(this, 640, 477, 'Karakterler', () => this.scene.start('Character'), 22);
-    createButton(this, 640, 529, 'Seviye Atlat', () => this.scene.start('Level'), 22);
-    createButton(this, 640, 581, 'Ekipman İşlemleri', () => this.scene.start('Workshop'), 22);
-    createButton(this, 640, 633, 'Envanter', () => this.scene.start('Inventory'), 22);
-    createButton(this, 640, 685, 'Ayarlar', () => this.scene.start('Settings'), 22);
+    createButton(this, 640, 410, 'Başla', () => this.scene.start('ModeSelect'), 32);
+    createButton(this, 640, 490, 'Kahramanlar', () => this.scene.start('Heroes'), 26);
+    createButton(this, 640, 560, 'Envanter', () => this.scene.start('Inventory'), 26);
+    createButton(this, 640, 630, 'Ayarlar', () => this.scene.start('Settings'), 26);
   }
 
   // Yavaşça dönen rün amblemi

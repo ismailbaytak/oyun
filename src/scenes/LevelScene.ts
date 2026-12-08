@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
-import { getCharacter, getItems, getPlayableCharacters } from '../data';
+import { getCharacter, getItems  } from '../data';
 import { RARITY_COLORS } from '../equipment';
 import { addPortrait } from '../gfx/portrait';
 import { MAX_CHAR_LEVEL, expToNext, statsAtLevel } from '../leveling';
@@ -31,11 +31,11 @@ export class LevelScene extends Phaser.Scene {
     this.message = '';
     this.dynamic = [];
 
-    addTitle(this, 'Seviye Atlat', 36);
+    addTitle(this, 'Seviye İşlemleri', 36);
     addPanel(this, 640, 143, 1220, 150);
     addPanel(this, 330, 417, 600, 365);
     addPanel(this, 955, 417, 600, 365);
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
+        createButton(this, 120, 676, 'Geri', () => this.scene.start('Heroes', { charId: this.charId }), 20);
 
     this.render();
   }

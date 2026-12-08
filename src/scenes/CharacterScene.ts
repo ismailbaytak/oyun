@@ -67,12 +67,12 @@ export class CharacterScene extends Phaser.Scene {
     this.message = '';
     this.dynamic = [];
 
-    addTitle(this, 'Karakterler ve Ekipman', 36);
+    addTitle(this, 'Ekipman', 36);
     addPanel(this, 640, 143, 1220, 150);
     addPanel(this, 230, 417, 380, 365);
     addPanel(this, 640, 417, 410, 365);
     addPanel(this, 1055, 417, 380, 365);
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
+        createButton(this, 120, 676, 'Geri', () => this.scene.start('Heroes', { charId: this.charId }), 20);
 
     this.render();
   }
@@ -498,7 +498,7 @@ export class CharacterScene extends Phaser.Scene {
         1055,
         570,
         'Ekipman İşlemleri',
-        () => this.scene.start('Workshop', { uid: inst.uid }),
+        () => this.scene.start('Workshop', { uid: inst.uid, charId: this.charId }),
         15,
         180,
       ),
