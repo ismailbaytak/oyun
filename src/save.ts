@@ -49,13 +49,21 @@ export interface DungeonState {
   readyAt: number; // zindanın tekrar açılacağı zaman (Date.now, ms)
   clears: number; // tamamlanma sayısı
 }
-
+export interface AfkSession {
+  mapId: string;
+  stage: number; // AFK başladığında haritada tamamlanmış en yüksek bölüm
+  startedAt: number; // Date.now (ms)
+  endsAt: number;
+  minutes: number;
+  team: string[]; // süre bitene kadar kullanılamayan kahramanlar
+}
 export interface SaveData {
   inventory: Record<string, number>; // malzemeler ve meyveler
   gold: number;
   unlocked: string[]; // açık karakterlerin kimlikleri
   stars: Record<string, number>;
   dungeons: Record<string, DungeonState>;
+   afk: AfkSession | null;
   equipment: EquipInstance[]; // sahip olunan ekipman parçaları
   loadouts: Record<string, Loadout>; // karakter id -> yuva -> ekipman uid
   levels: Record<string, LevelState>; // karakter id -> seviye durumu
@@ -72,6 +80,7 @@ const empty = (): SaveData => ({
   unlocked: getStarterIds(),
   stars: {},
   dungeons: {},
+  afk: null,
   equipment: [],
   loadouts: {},
   levels: {},
@@ -285,6 +294,27 @@ export function parseSave(text: string): SaveData | null {
       save.dungeons[id] = {
         readyAt: typeof readyAt === 'number' && Number.isFinite(readyAt) && readyAt > 0 ? readyAt : 0,
         clears: typeof clears === 'number' && Number.isInteger(clears) && clears > 0 ? clears : 0,
+      };
+    }
+  }
+    const afk = payload.afk;
+  if (isRecord(afk)) {
+    const { mapId, stage, startedAt, endsAt, minutes, team } = afk;
+    if (
+      typeof mapId === 'string' &&
+      typeof stage === 'number' &&
+      typeof startedAt === 'number' &&
+      typeof endsAt === 'number' &&
+      typeof minutes === 'number' &&
+      Array.isArray(team)
+    ) {
+      save.afk = {
+        mapId,
+        stage,
+        startedAt,
+        endsAt,
+        minutes,
+        team: team.filter((x): x is string => typeof x === 'string'),
       };
     }
   }

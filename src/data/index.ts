@@ -65,10 +65,14 @@ export function getMaps(): MapDef[] {
 }
 
 // Haritanın düşme tablosunu çalıştırır: { eşyaId: adet }
-export function rollDrops(map: MapDef, rng: () => number = Math.random): Record<string, number> {
+export function rollDrops(
+  map: MapDef,
+  rng: () => number = Math.random,
+  chanceScale = 1,
+): Record<string, number> {
   const result: Record<string, number> = {};
   for (const d of map.drops) {
-    if (rng() >= d.chance) continue;
+     if (rng() >= d.chance * chanceScale) continue;
     const min = d.min ?? 1;
     const max = d.max ?? min;
     const count = min + Math.floor(rng() * (max - min + 1));
@@ -217,6 +221,7 @@ export function rollItemDrops(
   map: MapDef,
   stage: number,
   rng: () => number = Math.random,
+  chanceScale = 1,
 ): Record<string, number> {
   const cfg = map.itemDrops;
   if (!cfg) return {};
@@ -227,7 +232,7 @@ export function rollItemDrops(
   const result: Record<string, number> = {};
 
   cfg.chances.forEach((chance, i) => {
-    if (rng() >= chance + (i === 0 ? milestone : 0)) return;
+      if (rng() >= (chance + (i === 0 ? milestone : 0)) * chanceScale) return;
     const level = pickTier(tiers, stage, rng);
      const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
     const variants = variantsOf(slot);

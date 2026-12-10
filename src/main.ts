@@ -21,7 +21,8 @@ import { LevelScene } from './scenes/LevelScene';
 import { HeroesScene } from './scenes/HeroesScene';
 import { StarScene } from './scenes/StarScene';
 import { SettingsScene } from './scenes/SettingsScene';
-
+import { AfkScene } from './scenes/AfkScene';
+import { AfkSetupScene } from './scenes/AfkSetupScene';
 installTextDefaults();
 
 const game = new Phaser.Game({
@@ -49,6 +50,8 @@ const game = new Phaser.Game({
     WorkshopScene,
     LevelScene,
     HeroesScene,
+    AfkScene,
+    AfkSetupScene,
     StarScene,
     SettingsScene,
   ],

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio';
+import { formatDuration, formatRemaining, getBusyCharacterIds, startAfk } from '../afk';
 import { battleStartData, pickerScene } from '../battle/target';
 import { getCharacter, getMap, getSkill, toColorNumber } from '../data';
 import { checkEntry, getDungeon } from '../dungeons';
@@ -20,10 +21,17 @@ const CARD_W = 180;
 const CARD_H = 110;
 const GAP = 12;
 
+interface AfkRequest {
+  mapId: string;
+  minutes: number;
+}
+
 export class SelectScene extends Phaser.Scene {
   private team: string[] = [];
   private target: BattleTarget | undefined;
-  private minLevel = 0; // zindan giriş seviyesi (haritalarda 0)
+  private afk: AfkRequest | undefined;
+  private busyIds: string[] = []; // AFK'de olan kahramanlar
+  private minLevel = 0; // zindan giriş seviyesi (diğerlerinde 0)
   private saveData!: SaveData;
   private cards = new Map<string, Phaser.GameObjects.Rectangle>();
   private slotBoxes: Phaser.GameObjects.Rectangle[] = [];
@@ -38,20 +46,26 @@ export class SelectScene extends Phaser.Scene {
     super('Select');
   }
 
-  init(data?: { target?: BattleTarget; team?: string[] }) {
+  init(data?: { target?: BattleTarget; afk?: AfkRequest; team?: string[] }) {
     this.target = data?.target;
+    this.afk = data?.afk;
 
-    // Önceki takım ön seçili gelir (artık açık olmayan karakterler elenir)
-    const unlockedIds = getUnlockedCharacters().map((c) => c.id);
-    const source = data?.team ?? loadSave().lastTeam;
-    this.team = source.filter((id) => unlockedIds.includes(id)).slice(0, TEAM_SIZE);
+    const save = loadSave();
+    this.busyIds = getBusyCharacterIds(save);
+
+    // Önceki takım ön seçili gelir (açık olmayan ve AFK'deki kahramanlar elenir)
+    const unlockedIds = getUnlockedCharacters(save).map((c) => c.id);
+    const source = data?.team ?? save.lastTeam;
+    this.team = source
+      .filter((id) => unlockedIds.includes(id) && !this.busyIds.includes(id))
+      .slice(0, TEAM_SIZE);
 
     this.minLevel =
       this.target?.kind === 'dungeon' ? (getDungeon(this.target.dungeonId)?.minLevel ?? 0) : 0;
   }
 
   create() {
-    if (!this.target) {
+    if (!this.target && !this.afk) {
       this.scene.start('ModeSelect');
       return;
     }
@@ -92,15 +106,43 @@ export class SelectScene extends Phaser.Scene {
       .text(640, 676, '', { fontSize: '17px', color: TEXT.bad })
       .setOrigin(0.5);
 
-    const picker = pickerScene(this.target);
-    createButton(this, 120, 676, 'Geri', () => this.scene.start(picker.key, picker.data), 20);
-    this.startBtn = createButton(this, 1090, 676, 'Savaşa Başla', () => this.start(), 24);
+    const afk = this.afk;
+    const target = this.target;
+    createButton(
+      this,
+      120,
+      676,
+      'Geri',
+      () => {
+        if (afk) {
+          this.scene.start('AfkSetup', { mapId: afk.mapId, minutes: afk.minutes });
+        } else if (target) {
+          const picker = pickerScene(target);
+          this.scene.start(picker.key, picker.data);
+        }
+      },
+      20,
+    );
+    this.startBtn = createButton(
+      this,
+      1090,
+      676,
+      afk ? "AFK'yi Başlat" : 'Savaşa Başla',
+      () => this.start(),
+      24,
+    );
 
     this.refresh();
   }
 
   // Sol üstte nereye gidildiği
   private contextLabel(): string {
+    if (this.afk) {
+      const map = getMap(this.afk.mapId);
+      return map
+        ? `AFK Farm: ${map.name} - ${formatDuration(this.afk.minutes)} (kahramanlar süre bitene kadar kullanılamaz)`
+        : '';
+    }
     const target = this.target;
     if (target?.kind === 'dungeon') {
       const dungeon = getDungeon(target.dungeonId);
@@ -115,13 +157,14 @@ export class SelectScene extends Phaser.Scene {
 
   private buildGrid() {
     const roster = getUnlockedCharacters(this.saveData);
-    const startX = (1280 - (COLS * CARD_W + (COLS - 1) * GAP)) / 2 + CARD_W / 2;
+    const startX = (1280 - (COLS * CARD_W + (COLS - 1) * GAP) / 1) / 2 + CARD_W / 2;
 
     roster.forEach((def, i) => {
       const x = startX + (i % COLS) * (CARD_W + GAP);
       const y = 130 + Math.floor(i / COLS) * (CARD_H + GAP);
+      const busy = this.busyIds.includes(def.id);
 
-      const bg = this.add.rectangle(x, y, CARD_W, CARD_H, COLORS.card);
+      const bg = this.add.rectangle(x, y, CARD_W, CARD_H, busy ? COLORS.cardDim : COLORS.card);
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerover', () => this.showDetail(def));
       bg.on('pointerdown', () => {
@@ -130,11 +173,12 @@ export class SelectScene extends Phaser.Scene {
         this.toggle(def.id);
       });
 
-      addPortrait(this, def, x - CARD_W / 2 + 30, y - 18, 48);
+      const portrait = addPortrait(this, def, x - CARD_W / 2 + 30, y - 18, 48);
+      if (busy) portrait.setTint(0x2a2d4a);
       this.add.text(x - CARD_W / 2 + 58, y - 30, def.name, {
         fontSize: '17px',
         fontStyle: '700',
-        color: '#ffffff',
+        color: busy ? TEXT.muted : '#ffffff',
       });
 
       const level = getLevelState(this.saveData, def.id).level;
@@ -155,6 +199,16 @@ export class SelectScene extends Phaser.Scene {
           color: tooLow ? TEXT.bad : TEXT.accent,
         })
         .setOrigin(1, 0);
+
+      if (busy) {
+        this.add
+          .text(x + CARD_W / 2 - 10, y + CARD_H / 2 - 8, 'AFK', {
+            fontSize: '14px',
+            fontStyle: '700',
+            color: '#6fe3d1',
+          })
+          .setOrigin(1, 1);
+      }
 
       this.cards.set(def.id, bg);
     });
@@ -196,6 +250,15 @@ export class SelectScene extends Phaser.Scene {
   }
 
   private toggle(id: string) {
+    // AFK'deki kahraman seçilemez
+    if (this.busyIds.includes(id)) {
+      const session = this.saveData.afk;
+      const left = session ? formatRemaining(session.endsAt - Date.now()) : '';
+      this.status.setText(`${getCharacter(id)?.name ?? 'Kahraman'} AFK farmda${left ? ` (${left} sonra biter)` : ''}`);
+      sfx('error');
+      return;
+    }
+
     const index = this.team.indexOf(id);
     if (index >= 0) this.team.splice(index, 1);
     else if (this.team.length < TEAM_SIZE) this.team.push(id);
@@ -210,14 +273,27 @@ export class SelectScene extends Phaser.Scene {
     return checkEntry(dungeon, this.team, this.saveData).reason;
   }
 
+  // Başlamayı engelleyen sebep: boşta yeterli kahraman yok ya da zindan şartı
+  private blockReason(): string {
+    const roster = getUnlockedCharacters(this.saveData);
+    const free = roster.filter((c) => !this.busyIds.includes(c.id)).length;
+    if (free < TEAM_SIZE) {
+      const session = this.saveData.afk;
+      const left = session ? formatRemaining(session.endsAt - Date.now()) : '';
+      return `Boşta ${TEAM_SIZE} kahraman gerekir: kahramanların AFK farmda${left ? ` (${left} sonra biter)` : ''}`;
+    }
+    return this.entryReason();
+  }
+
   private refresh() {
     const full = this.team.length >= TEAM_SIZE;
     this.title.setText(`Takım Seç (${this.team.length}/${TEAM_SIZE})`);
 
     this.cards.forEach((bg, id) => {
       const selected = this.team.includes(id);
+      const busy = this.busyIds.includes(id);
       bg.setStrokeStyle(selected ? 4 : 2, selected ? COLORS.accent : COLORS.border);
-      bg.setFillStyle(!selected && full ? COLORS.cardDim : COLORS.card);
+      bg.setFillStyle(busy || (!selected && full) ? COLORS.cardDim : COLORS.card);
     });
 
     for (let i = 0; i < TEAM_SIZE; i++) {
@@ -228,7 +304,7 @@ export class SelectScene extends Phaser.Scene {
       this.slotTexts[i].setText(def ? def.name : `${i + 1}`).setY(def ? 603 : 565);
     }
 
-    const reason = this.entryReason();
+    const reason = this.blockReason();
     this.status.setText(reason);
     this.startBtn.setAlpha(full && reason === '' ? 1 : 0.4);
   }
@@ -258,22 +334,34 @@ export class SelectScene extends Phaser.Scene {
   }
 
   private start() {
-    const target = this.target;
-    if (!target) return;
-
     if (this.team.length < TEAM_SIZE) {
-      this.status.setText(`Savaşa başlamak için ${TEAM_SIZE} karakter seç`);
+      this.status.setText(`Başlamak için ${TEAM_SIZE} karakter seç`);
       sfx('error');
       return;
     }
 
-    const reason = this.entryReason();
+    const reason = this.blockReason();
     if (reason !== '') {
       this.status.setText(reason);
       sfx('error');
       return;
     }
 
+    // AFK farm: oturumu başlat ve durum ekranına git
+    if (this.afk) {
+      const result = startAfk(this.afk.mapId, this.afk.minutes, this.team);
+      if (!result.ok) {
+        this.status.setText(result.message);
+        sfx('error');
+        return;
+      }
+      sfx('buff');
+      this.scene.start('Afk');
+      return;
+    }
+
+    const target = this.target;
+    if (!target) return;
     setLastTeam(this.team);
     this.scene.start('Battle', battleStartData(this.team, target));
   }

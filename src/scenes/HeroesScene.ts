@@ -14,7 +14,7 @@ import { createButton } from '../ui/button';
 import { drawLock, drawStars } from '../ui/icons';
 import { drawEmptySlot, drawItemTile } from '../ui/itemTile';
 import { addPanel, addTitle } from '../ui/panel';
-
+import { getBusyCharacterIds } from '../afk';
 const COLS = 6;
 const CARD_W = 190;
 const CARD_H = 84;
@@ -69,9 +69,11 @@ export class HeroesScene extends Phaser.Scene {
 
   // Üstte kahramanlar: açıklar önde, kilitliler kararmış
   private drawGrid(save: SaveData) {
+
     const heroes = [...getPlayableCharacters()].sort(
       (a, b) => Number(save.unlocked.includes(b.id)) - Number(save.unlocked.includes(a.id)),
     );
+    const busyIds = getBusyCharacterIds(save);
 
     heroes.forEach((def, i) => {
       const x = X0 + (i % COLS) * (CARD_W + GAP);
@@ -123,7 +125,18 @@ export class HeroesScene extends Phaser.Scene {
           },
         ),
       );
-
+      // AFK farmdaki kahramanda etiket
+      if (busyIds.includes(def.id)) {
+        this.track(
+          this.add
+            .text(x + CARD_W / 2 - 10, y + CARD_H / 2 - 8, 'AFK', {
+              fontSize: '13px',
+              fontStyle: '700',
+              color: '#6fe3d1',
+            })
+            .setOrigin(1, 1),
+        );
+      }
       // Kilit açmaya ya da yıldız yükseltmeye yetecek parça varsa yeşil nokta
       if (ready) {
         g.fillStyle(0x7ee8a2, 1);
@@ -214,9 +227,9 @@ export class HeroesScene extends Phaser.Scene {
           item && inst
             ? drawItemTile(this, x, y, item, inst, { size: 72 })
             : drawEmptySlot(this, x, y, slot, {
-                size: 72,
-                variant: slot === 'weapon' ? def.class : undefined,
-              });
+              size: 72,
+              variant: slot === 'weapon' ? def.class : undefined,
+            });
         objects.forEach((o) => this.track(o));
 
         this.track(

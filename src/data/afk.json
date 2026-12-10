@@ -1,0 +1,5 @@
+{
+  "durations": [30, 60, 120, 240, 480],
+  "runsPerHour": 10,
+  "efficiency": 0.4
+}

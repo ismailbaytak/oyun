@@ -37,10 +37,24 @@ export class MenuScene extends Phaser.Scene {
       .text(640, 304, GAME_TAGLINE, { fontSize: '22px', color: TEXT.muted })
       .setOrigin(0.5);
 
-    createButton(this, 640, 410, 'Başla', () => this.scene.start('ModeSelect'), 32);
-    createButton(this, 640, 490, 'Kahramanlar', () => this.scene.start('Heroes'), 26);
-    createButton(this, 640, 560, 'Envanter', () => this.scene.start('Inventory'), 26);
-    createButton(this, 640, 630, 'Ayarlar', () => this.scene.start('Settings'), 26);
+    createButton(this, 640, 385, 'Başla', () => this.scene.start('ModeSelect'), 32);
+    const afkBtn = createButton(this, 640, 460, 'AFK Farm', () => this.scene.start('Afk'), 24);
+    createButton(this, 640, 523, 'Kahramanlar', () => this.scene.start('Heroes'), 24);
+    createButton(this, 640, 586, 'Envanter', () => this.scene.start('Inventory'), 24);
+    createButton(this, 640, 649, 'Ayarlar', () => this.scene.start('Settings'), 24);
+
+    // AFK durumu: devam ediyor ya da ödüller hazır
+    const afk = loadSave().afk;
+    if (afk) {
+      const done = Date.now() >= afk.endsAt;
+      this.add
+        .text(640 + afkBtn.width / 2 + 16, 460, done ? 'Ödüller hazır!' : 'Devam ediyor', {
+          fontSize: '16px',
+          fontStyle: '700',
+          color: done ? '#7ee8a2' : '#8fe9ff',
+        })
+        .setOrigin(0, 0.5);
+    }
   }
 
   // Yavaşça dönen rün amblemi
