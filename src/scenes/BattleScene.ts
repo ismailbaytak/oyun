@@ -48,7 +48,8 @@ interface UnitView {
   unit: Unit;
   x: number;
   y: number;
-  box: Phaser.GameObjects.Rectangle; // tıklama alanı ve seçim çerçevesi
+  box: Phaser.GameObjects.Rectangle; // görünmez tıklama alanı
+  ring: Phaser.GameObjects.Ellipse; // sıra/hedef halkası (ayağın altında)
   visual: UnitSprite;
   hpBar: Phaser.GameObjects.Rectangle;
   hpText: Phaser.GameObjects.Text;
@@ -58,7 +59,6 @@ interface UnitView {
 const BOX = 96;
 const PLAYER_X = 300;
 const ENEMY_X = 980;
-const FRAME_COLOR = 0x2c3050;
 const WAVE_HEAL = 0.25; // dalgalar arası canlı karakterlerin yenilediği can oranı
 
 export class BattleScene extends Phaser.Scene {
@@ -225,7 +225,7 @@ export class BattleScene extends Phaser.Scene {
     this.startTurn();
   }
 
-  private spawnViews() {
+    private spawnViews() {
     (['player', 'enemy'] as const).forEach((team) => {
       const members = this.battle.units.filter((u) => u.team === team);
       const x = team === 'player' ? PLAYER_X : ENEMY_X;
@@ -235,9 +235,11 @@ export class BattleScene extends Phaser.Scene {
         const def = getCharacter(unit.characterId);
         if (!def) throw new Error(`Karakter bulunamadı: ${unit.characterId}`);
 
-        const box = this.add
-          .rectangle(x, y, BOX, BOX, 0x000000, 0.25)
-          .setStrokeStyle(2, FRAME_COLOR);
+        // Sıra/hedef halkası: ayağın altında, sadece seçim durumunda görünür
+        const ring = this.add.ellipse(x, y + 50, 100, 22).setVisible(false);
+
+        // Görünmez tıklama alanı
+        const box = this.add.rectangle(x, y, BOX, 112, 0x000000, 0.001);
         box.setInteractive({ useHandCursor: true });
         box.on('pointerdown', () => this.onUnitClicked(unit));
 
@@ -257,21 +259,28 @@ export class BattleScene extends Phaser.Scene {
         this.add
           .text(x, y - 62, `Sv.${unit.level} ${unit.name}`, { fontSize: '16px', color: '#ffffff' })
           .setOrigin(0.5);
-        this.add.rectangle(x, y + 62, BOX, 10, 0x333333);
+
+        // Sağlık barı: sayı barın içinde
+        this.add.rectangle(x, y + 62, BOX, 16, 0x15172a).setStrokeStyle(2, 0x000000, 0.8);
         const hpBar = this.add
-          .rectangle(x - BOX / 2, y + 62, BOX, 10, 0x57cc99)
+          .rectangle(x - BOX / 2, y + 62, BOX, 16, 0x57cc99)
           .setOrigin(0, 0.5);
         const hpText = this.add
-          .text(x, y + 80, `${unit.hp}/${unit.maxHp}`, { fontSize: '15px', color: '#cccccc' })
+          .text(x, y + 62, `${unit.hp}/${unit.maxHp}`, {
+            fontSize: '12px',
+            fontStyle: '700',
+            color: '#ffffff',
+            stroke: '#000000',
+            strokeThickness: 3,
+          })
           .setOrigin(0.5);
 
-        const view: UnitView = { unit, x, y, box, visual, hpBar, hpText, statusText };
+        const view: UnitView = { unit, x, y, box, ring, visual, hpBar, hpText, statusText };
         this.views.set(unit.id, view);
 
         // Önceki dalgada ölenler yıkık başlar
         if (unit.hp <= 0) {
           visual.setDead();
-          box.setAlpha(0.3);
           box.disableInteractive();
         }
         this.refreshView(view);
@@ -591,7 +600,9 @@ export class BattleScene extends Phaser.Scene {
 
   private refreshView(v: UnitView) {
     const u = v.unit;
-    v.hpBar.width = BOX * (u.hp / u.maxHp);
+    const ratio = u.hp / u.maxHp;
+    v.hpBar.width = BOX * ratio;
+    v.hpBar.setFillStyle(ratio > 0.5 ? 0x57cc99 : ratio > 0.25 ? 0xf2c14e : 0xe5566d);
     v.hpText.setText(`${u.hp}/${u.maxHp}`);
     v.statusText.setText(u.statuses.map((s) => `${STATUS_LABELS[s.type]} ${s.turns}`).join('\n'));
     if (u.hp <= 0) v.box.disableInteractive();
@@ -618,9 +629,13 @@ export class BattleScene extends Phaser.Scene {
 
   private refreshStrokes() {
     this.views.forEach((v, id) => {
-      if (this.targetIds.includes(id)) v.box.setStrokeStyle(4, 0xffd166);
-      else if (id === this.currentActorId) v.box.setStrokeStyle(4, 0xffffff);
-      else v.box.setStrokeStyle(2, FRAME_COLOR);
+      if (this.targetIds.includes(id)) {
+        v.ring.setStrokeStyle(4, 0xffd166).setFillStyle(0xffd166, 0.18).setVisible(true);
+      } else if (id === this.currentActorId) {
+        v.ring.setStrokeStyle(3, 0xffffff).setFillStyle(0xffffff, 0.1).setVisible(true);
+      } else {
+        v.ring.setVisible(false);
+      }
     });
   }
 
