@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, TEXT } from '../theme';
 import { drawDiamond, drawLock } from './icons';
 import type { ItemDef } from '../battle/types';
+import { getCharacter, toColorNumber } from '../data';
 import type { EquipInstance } from '../save';
 
 export const TILE_SIZE = 88;
@@ -89,6 +90,7 @@ export interface TileOptions {
   selected?: boolean;
   equipped?: boolean; // başka/aynı karakterde takılıysa "E" rozeti
   levelWarn?: boolean; // eşya seviyesi şartı karşılanmıyorsa seviye yazısı kırmızı olur
+  count?: number; // yığın adedi (1'den büyükse sağ altta gösterilir)
   size?: number;
 }
 
@@ -166,6 +168,20 @@ export function drawItemTile(
     );
   }
 
+    if (!opts.equipped && opts.count !== undefined && opts.count > 1) {
+    objects.push(
+      scene.add
+        .text(left + size - 6 * s, top + size - 5 * s, `x${opts.count}`, {
+          fontSize: `${Math.round(15 * s)}px`,
+          fontStyle: '700',
+          color: '#ffffff',
+          stroke: '#000000',
+          strokeThickness: 3,
+        })
+        .setOrigin(1, 1),
+    );
+  }
+
   return objects;
 }
 
@@ -194,4 +210,154 @@ export function drawEmptySlot(
   drawItemIcon(icon, slot, 0x8b8fbf, opts.variant);
 
   return [bg, icon];
+}
+
+const MATERIAL_COLORS: Record<string, number> = {
+  'iron-ore': 0x9aa5b1,
+  'goblin-fang': 0xf1ede0,
+  'orc-hide': 0x9b6b43,
+  'glow-crystal': 0x6fe3d1,
+};
+
+// Meyve, parça ve malzeme simgeleri (merkez 0,0 olacak şekilde çizilir)
+function drawStackIcon(
+  g: Phaser.GameObjects.Graphics,
+  item: ItemDef,
+  tint: number,
+  characterColor?: number,
+) {
+  if (item.type === 'fruit') {
+    // Meyve: boyutuna göre renk, yaprak ve sap
+    const exp = item.exp ?? 0;
+    const body = exp >= 2500 ? 0xf2b950 : exp >= 500 ? 0xe5566d : exp >= 100 ? 0xf28c38 : 0x9bd36b;
+    g.fillStyle(body, 1);
+    g.fillCircle(0, 4, 17);
+    g.fillStyle(0xffffff, 0.35);
+    g.fillCircle(-6, -2, 5);
+    g.fillStyle(0x4f8f3a, 1);
+    g.fillTriangle(0, -12, 13, -22, 5, -8);
+    g.lineStyle(3, 0x6b4a2a, 1);
+    g.lineBetween(0, -12, -1, -19);
+    return;
+  }
+
+  if (item.type === 'shard') {
+    // Karakter parçası: karakterin renginde kesilmiş kristal
+    const color = characterColor ?? tint;
+    const points = [
+      { x: 0, y: -22 },
+      { x: 14, y: -4 },
+      { x: 8, y: 20 },
+      { x: -8, y: 20 },
+      { x: -14, y: -4 },
+    ];
+    g.fillStyle(color, 1);
+    g.fillPoints(points, true);
+    g.fillStyle(0xffffff, 0.3);
+    g.fillTriangle(0, -22, 14, -4, 0, 2);
+    g.lineStyle(2, 0xffffff, 0.5);
+    g.strokePoints(points, true);
+    return;
+  }
+
+  const color = MATERIAL_COLORS[item.id] ?? tint;
+  switch (item.id) {
+    case 'iron-ore':
+      g.fillStyle(color, 1);
+      g.fillPoints(
+        [
+          { x: -18, y: 6 },
+          { x: -12, y: -12 },
+          { x: 2, y: -18 },
+          { x: 16, y: -8 },
+          { x: 18, y: 10 },
+          { x: 4, y: 18 },
+          { x: -10, y: 16 },
+        ],
+        true,
+      );
+      g.fillStyle(0xffffff, 0.25);
+      g.fillTriangle(-12, -12, 2, -18, -2, -4);
+      g.fillStyle(0x0b0c1e, 0.35);
+      g.fillCircle(8, 6, 3);
+      g.fillCircle(-6, 8, 2.5);
+      break;
+    case 'goblin-fang':
+      g.fillStyle(color, 1);
+      g.fillTriangle(-10, -18, 10, -18, 2, 20);
+      g.fillStyle(0xffffff, 0.5);
+      g.fillTriangle(-6, -16, 0, -16, 0, 10);
+      g.lineStyle(2, 0xb8b09a, 1);
+      g.strokeTriangle(-10, -18, 10, -18, 2, 20);
+      break;
+    case 'orc-hide':
+      g.fillStyle(color, 1);
+      g.fillRoundedRect(-18, -14, 36, 28, 6);
+      g.lineStyle(2, 0x5a3a22, 1);
+      for (let i = 0; i < 4; i++) {
+        g.lineBetween(-12 + i * 8, -9, -12 + i * 8, -4);
+        g.lineBetween(-12 + i * 8, 4, -12 + i * 8, 9);
+      }
+      break;
+    case 'glow-crystal':
+      g.fillStyle(color, 0.18);
+      g.fillCircle(0, 0, 22);
+      g.fillStyle(0x3aa89a, 1);
+      g.fillTriangle(-14, 18, -8, -6, -2, 18);
+      g.fillStyle(color, 1);
+      g.fillTriangle(-6, 18, 2, -22, 10, 18);
+      g.fillStyle(0xffffff, 0.4);
+      g.fillTriangle(1, -18, 5, 6, 0, 8);
+      break;
+    default:
+      drawDiamond(g, 0, 0, 18, tint);
+  }
+}
+
+// Meyve, parça ve malzeme karesi (adet sağ altta her zaman gösterilir)
+export function drawStackTile(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  item: ItemDef,
+  count: number,
+  opts: { selected?: boolean; size?: number } = {},
+): Phaser.GameObjects.GameObject[] {
+  const size = opts.size ?? TILE_SIZE;
+  const s = size / TILE_SIZE;
+  const tint = RARITY_TINT[item.rarity ?? 'common'];
+  const left = x - size / 2;
+  const top = y - size / 2;
+  const objects: Phaser.GameObjects.GameObject[] = [];
+
+  const bg = scene.add.graphics();
+  bg.fillStyle(0x0f1126, 0.95);
+  bg.fillRoundedRect(left, top, size, size, 10);
+  bg.fillStyle(tint, 0.1);
+  bg.fillRoundedRect(left, top, size, size, 10);
+  bg.lineStyle(opts.selected ? 4 : 2, opts.selected ? COLORS.accent : tint, opts.selected ? 1 : 0.75);
+  bg.strokeRoundedRect(left, top, size, size, 10);
+  objects.push(bg);
+
+  const characterColor = item.characterId
+    ? toColorNumber(getCharacter(item.characterId)?.color ?? '#9bf6ff')
+    : undefined;
+  const icon = scene.add.graphics({ x, y: y - 2 * s });
+  icon.setScale(s);
+  drawStackIcon(icon, item, tint, characterColor);
+  objects.push(icon);
+
+  objects.push(
+    scene.add
+      .text(left + size - 6 * s, top + size - 5 * s, `x${count}`, {
+        fontSize: `${Math.round(15 * s)}px`,
+        fontStyle: '700',
+        color: '#ffffff',
+        stroke: '#000000',
+        strokeThickness: 3,
+      })
+      .setOrigin(1, 1),
+  );
+
+  return objects;
 }

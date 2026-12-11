@@ -59,6 +59,7 @@ export class WorkshopScene extends Phaser.Scene {
   private selectedUid: string | null = null;
   private initialUid: string | null = null;
   private returnCharId: string | undefined;
+  private fromInventory = false;
   private message = '';
   private pending: Pending | null = null;
   private dynamic: Phaser.GameObjects.GameObject[] = [];
@@ -70,9 +71,10 @@ export class WorkshopScene extends Phaser.Scene {
     super('Workshop');
   }
 
-  init(data?: { uid?: string; charId?: string }) {
+  init(data?: { uid?: string; charId?: string; from?: string }) {
     this.initialUid = data?.uid ?? null;
     this.returnCharId = data?.charId;
+    this.fromInventory = data?.from === 'inventory';
   }
 
   create() {
@@ -94,7 +96,10 @@ export class WorkshopScene extends Phaser.Scene {
       120,
       676,
       'Geri',
-      () => this.scene.start('Character', { charId: this.returnCharId }),
+      () =>
+        this.fromInventory
+          ? this.scene.start('Inventory')
+          : this.scene.start('Character', { charId: this.returnCharId }),
       20,
     );
 
