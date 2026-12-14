@@ -1,10 +1,10 @@
 import dungeonsJson from './data/dungeons.json';
-import { getCharacter } from './data';
 import { GEAR_SLOTS, GEAR_TIERS, gearId, variantsOf } from './gear';
 import { getLevelState, getStars } from './progression';
 import { loadSave, writeSave } from './save';
 import type { SaveData } from './save';
 import { MAX_STARS, shardId } from './shards';
+import { getCharacter, getPlayableCharacters } from './data';
 import type { DungeonDef } from './battle/types';
 
 const dungeons = dungeonsJson as unknown as DungeonDef[];
@@ -89,9 +89,9 @@ function pickTier(tiers: number[], level: number, rng: () => number): number {
 }
 
 export function rollDungeonLoot(dungeon: DungeonDef, rng: () => number = Math.random): DungeonLoot {
-  const { gold, item, shards } = dungeon.rewards;
+  const { gold, item, shards, shardPool } = dungeon.rewards;
   const loot: DungeonLoot = {
-    gold: gold.min + Math.floor(rng() * (gold.max - gold.min + 1)),
+    gold: gold ? gold.min + Math.floor(rng() * (gold.max - gold.min + 1)) : 0,
     items: {},
     shards: {},
   };
@@ -118,6 +118,28 @@ export function rollDungeonLoot(dungeon: DungeonDef, rng: () => number = Math.ra
     if (maxed || rng() >= entry.chance) continue;
     const count = entry.min + Math.floor(rng() * (entry.max - entry.min + 1));
     loot.shards[shardId(entry.characterId)] = count;
+  }
+
+    // Parça havuzu: her zar başarılı olursa uygun karakterlerden biri rastgele seçilir
+  // (yıldızı maksimumda olanlar elenir)
+  if (shardPool) {
+    const ids =
+      shardPool.characters === 'all'
+        ? getPlayableCharacters().map((c) => c.id)
+        : shardPool.characters;
+    const eligible = ids.filter(
+      (id) => !(save.unlocked.includes(id) && getStars(save, id) >= MAX_STARS),
+    );
+
+    if (eligible.length > 0) {
+      for (const chance of shardPool.chances) {
+        if (rng() >= chance) continue;
+        const id = eligible[Math.floor(rng() * eligible.length)];
+        const count = shardPool.min + Math.floor(rng() * (shardPool.max - shardPool.min + 1));
+        const key = shardId(id);
+        loot.shards[key] = (loot.shards[key] ?? 0) + count;
+      }
+    }
   }
 
   return loot;

@@ -111,6 +111,17 @@ export class Battle {
     const hits = targets.map((t) => this.resolveHit(actor, skill, t));
     // Can çalma: verilen hasarın bir kısmı kullanıcıya döner
     let selfHeal = 0;
+    // Öldürme kalkanı: öldürülen hedeflere verilen hasarın bir kısmı kalkan olur
+    let selfShield = 0;
+    if (skill.killShield) {
+      const killedDamage = hits
+        .filter((h) => h.kind === 'damage' && !h.missed && h.targetDied)
+        .reduce((sum, h) => sum + h.amount, 0);
+      if (killedDamage > 0) {
+        selfShield = Math.round(killedDamage * skill.killShield);
+        actor.shield += selfShield;
+      }
+    }
     if (skill.lifesteal) {
       const dealt = hits.reduce(
         (sum, h) => sum + (h.kind === 'damage' && !h.missed ? h.amount : 0),
@@ -157,7 +168,7 @@ export class Battle {
       }
     }
 
-    return { actorId: actor.id, skill, hits, selfApplied, selfHeal };
+        return { actorId: actor.id, skill, hits, selfApplied, selfHeal, selfShield };
   }
 
   // Sıra bitişi: bekleme sürelerini ve durum sürelerini bir azaltır, sırayı ilerletir
@@ -188,12 +199,26 @@ export class Battle {
       missed: false,
       crit: false,
       applied: [] as StatusType[],
+      absorbed: 0,
+      shieldGain: 0,
     };
 
     if (skill.effect === 'support') {
-      return { ...base, amount: 0, kind: 'support', targetHp: target.hp, targetDied: false };
+      // Kalkan veren destek yeteneği: saldırı gücüne bağlı kalkan
+      let shieldGain = 0;
+      if (skill.shield) {
+        shieldGain = Math.round(actor.atk * statMultiplier(actor, 'atk') * skill.shield);
+        target.shield += shieldGain;
+      }
+      return {
+        ...base,
+        shieldGain,
+        amount: 0,
+        kind: 'support',
+        targetHp: target.hp,
+        targetDied: false,
+      };
     }
-
     if (skill.effect === 'heal') {
       const before = target.hp;
       const healAmount = Math.round(actor.atk * statMultiplier(actor, 'atk') * skill.power);
@@ -223,12 +248,19 @@ export class Battle {
     const raw =
       actor.atk * statMultiplier(actor, 'atk') * skill.power * (crit ? CRIT_MULTIPLIER : 1);
     const amount = Math.max(1, Math.round(raw - target.def * statMultiplier(target, 'def')));
-    target.hp = Math.max(0, target.hp - amount);
-    if (target.hp === 0) target.statuses = [];
+    // Önce kalkan emer, kalan hasar cana işler
+    const absorbed = Math.min(target.shield, amount);
+    target.shield -= absorbed;
+    target.hp = Math.max(0, target.hp - (amount - absorbed));
+    if (target.hp === 0) {
+      target.statuses = [];
+      target.shield = 0;
+    }
 
     return {
       ...base,
       amount,
+      absorbed,
       kind: 'damage',
       targetHp: target.hp,
       targetDied: target.hp === 0,

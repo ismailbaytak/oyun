@@ -69,7 +69,7 @@ function baseScore(actor: Unit, skill: SkillDef, target: Unit): number {
     const dmg = expectedDamage(actor, skill, target);
     let score = Math.min(dmg, target.hp); // fazla hasar boşa gider
     score += dmg * (skill.lifesteal ?? 0); // can çalma da değerlidir
-    if (dmg >= target.hp) score += actor.atk * 0.8; // öldürme bonusu
+        if (dmg >= target.hp) score += actor.atk * 0.8 + dmg * (skill.killShield ?? 0) * 0.5; // öldürme bonusu
     score += (1 - target.hp / target.maxHp) * actor.atk * 0.3; // yaralı hedefi tercih et
     return score;
   }
@@ -81,7 +81,9 @@ function baseScore(actor: Unit, skill: SkillDef, target: Unit): number {
     return Math.min(target.maxHp - target.hp, healAmount) * (1 + missing);
   }
 
-  return 0; // destek yetenekleri sadece durum etkisiyle puan alır
+  // Kalkan veren destek yetenekleri: verilen kalkan kadar değerlidir
+  if (skill.shield) return actor.atk * statMultiplier(actor, 'atk') * skill.shield * 0.7;
+  return 0; // diğer destek yetenekleri sadece durum etkisiyle puan alır
 }
 
 function scoreSkill(battle: Battle, actor: Unit, skill: SkillDef): Candidate | null {

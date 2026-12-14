@@ -24,6 +24,8 @@ export interface SkillDef {
   effects?: StatusApply[];
   critChance?: number; // varsa bu yetenekte kritik şansı (karakterinkiyle yüksek olan geçerli)
   lifesteal?: number; // verilen hasarın bu oranı kadar kullanıcı iyileşir (0.05 = %5)
+  killShield?: number; // hedef ölürse verilen hasarın bu oranı kadar kalkan kazanılır (1 = %100)
+  shield?: number; // hedeflere saldırı gücünün bu katı kadar kalkan verir
 }
 
 export interface CharacterDef {
@@ -66,6 +68,7 @@ export interface Unit {
   skills: SkillDef[];
   cooldowns: Record<string, number>;
   statuses: ActiveStatus[];
+  shield: number;
 }
 
 export interface HitResult {
@@ -78,6 +81,8 @@ export interface HitResult {
   crit: boolean;
 
   applied: StatusType[]; // bu vuruşla hedefe uygulanan etkiler
+    absorbed: number; // kalkanın emdiği hasar
+  shieldGain: number; // bu vuruşla hedefe verilen kalkan
 }
 
 export interface ActionResult {
@@ -86,6 +91,7 @@ export interface ActionResult {
   hits: HitResult[];
   selfApplied: StatusType[]; // kullanıcıya uygulanan etkiler
   selfHeal: number; // can çalma ile kullanıcıya dönen can
+    selfShield: number; // öldürme kalkanı ile kullanıcıya verilen kalkan
 }
 
 // Bir birimin sırası başlarken olanlar
@@ -184,9 +190,16 @@ export type BattleTarget =
   | { kind: 'dungeon'; dungeonId: string };
 
 export interface DungeonRewards {
-  gold: { min: number; max: number }; // her zaman düşer
+  gold?: { min: number; max: number }; // varsa her zaman düşer
   item?: { chance: number; lookAhead: number; lookBehind: number }; // seviyeli ekipman şansı
-  shards?: { characterId: string; chance: number; min: number; max: number }[];
+  shards?: { characterId: string; chance: number; min: number; max: number }[]; // belirli karakterin parçası
+  // Havuzdan rastgele karakterin parçası: her zar başarılı olursa havuzdan biri seçilir
+  shardPool?: {
+    characters: 'all' | string[];
+    chances: number[];
+    min: number;
+    max: number;
+  };
 }
 
 export interface DungeonDef {

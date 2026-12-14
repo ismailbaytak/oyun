@@ -59,10 +59,18 @@ export class DungeonSelectScene extends Phaser.Scene {
       .map((id) => getCharacter(id)?.name ?? id)
       .join(', ');
 
-    const rewards = ['Altın'];
+    const rewards: string[] = [];
+    if (dungeon.rewards.gold) rewards.push('Altın');
     if (dungeon.rewards.item) rewards.push('Ekipman');
     for (const shard of dungeon.rewards.shards ?? []) {
       rewards.push(`${getCharacter(shard.characterId)?.name ?? shard.characterId} parçası`);
+    }
+    if (dungeon.rewards.shardPool) {
+      rewards.push(
+        dungeon.rewards.shardPool.characters === 'all'
+          ? 'Tüm kahramanların parçaları'
+          : 'Karakter parçaları',
+      );
     }
 
     this.add.text(textX, y - 64, dungeon.name, {

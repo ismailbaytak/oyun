@@ -9,16 +9,73 @@
     "enemyLevel": 10,
     "bossLevelBonus": 2,
     "waves": [
-      ["goblin", "goblin"],
-      ["goblin", "goblin", "goblin"],
-      ["goblin-king"]
+      [
+        "goblin",
+        "goblin"
+      ],
+      [
+        "goblin",
+        "goblin",
+        "goblin"
+      ],
+      [
+        "goblin-king"
+      ]
     ],
     "rewards": {
-      "gold": { "min": 300, "max": 500 },
-      "item": { "chance": 0.4, "lookAhead": 3, "lookBehind": 14 },
+      "gold": {
+        "min": 300,
+        "max": 500
+      },
+      "item": {
+        "chance": 0.4,
+        "lookAhead": 3,
+        "lookBehind": 14
+      },
       "shards": [
-        { "characterId": "goblin-warrior", "chance": 0.75, "min": 1, "max": 2 }
+        {
+          "characterId": "goblin-warrior",
+          "chance": 0.75,
+          "min": 1,
+          "max": 2
+        }
       ]
+    }
+  },
+  {
+    "id": "heroes-dungeon",
+    "name": "Kahramanlar Zindanı",
+    "description": "Kadim Golem'in koruduğu salon: her kahramanın parçası burada saklı",
+    "background": "fortress",
+    "minLevel": 15,
+    "cooldownMinutes": 10,
+    "enemyLevel": 15,
+    "bossLevelBonus": 2,
+    "waves": [
+      [
+        "golemit",
+        "golemit"
+      ],
+      [
+        "golemit",
+        "rune-guardian",
+        "golemit"
+      ],
+      [
+        "ancient-golem"
+      ]
+    ],
+    "rewards": {
+      "shardPool": {
+        "characters": "all",
+        "chances": [
+          1.0,
+          0.7,
+          0.4
+        ],
+        "min": 1,
+        "max": 3
+      }
     }
   }
 ]

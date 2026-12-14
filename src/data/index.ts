@@ -4,7 +4,7 @@ import itemsJson from './items.json';
 import mapsJson from './maps.json';
 import { shardId } from '../shards';
 import { statsAtLevel } from '../leveling';
- 
+
 import { GEAR_SLOTS, GEAR_TIERS, gearId, generateGearItems, variantsOf } from '../gear';
 import type { CharacterDef, ItemDef, MapDef, SkillDef, StatBonus, Team, Unit } from '../battle/types';
 
@@ -72,7 +72,7 @@ export function rollDrops(
 ): Record<string, number> {
   const result: Record<string, number> = {};
   for (const d of map.drops) {
-     if (rng() >= d.chance * chanceScale) continue;
+    if (rng() >= d.chance * chanceScale) continue;
     const min = d.min ?? 1;
     const max = d.max ?? min;
     const count = min + Math.floor(rng() * (max - min + 1));
@@ -93,7 +93,7 @@ export function createUnit(
   if (!c) throw new Error(`Karakter bulunamadı: ${characterId}`);
 
   const lv = Math.max(1, Math.floor(level));
-    const base = statsAtLevel(c, lv, stars);
+  const base = statsAtLevel(c, lv, stars);
   const maxHp = base.maxHp + (bonus.maxHp ?? 0);
 
   return {
@@ -116,6 +116,7 @@ export function createUnit(
     }),
     cooldowns: {},
     statuses: [],
+    shield: 0,
   };
 }
 export function getStageCount(map: MapDef): number {
@@ -232,9 +233,9 @@ export function rollItemDrops(
   const result: Record<string, number> = {};
 
   cfg.chances.forEach((chance, i) => {
-      if (rng() >= (chance + (i === 0 ? milestone : 0)) * chanceScale) return;
+    if (rng() >= (chance + (i === 0 ? milestone : 0)) * chanceScale) return;
     const level = pickTier(tiers, stage, rng);
-     const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
+    const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
     const variants = variantsOf(slot);
     const variant = variants[Math.floor(rng() * variants.length)];
     const id = gearId(slot, variant.id, level);

@@ -53,6 +53,7 @@ interface UnitView {
   visual: UnitSprite;
   hpBar: Phaser.GameObjects.Rectangle;
   hpText: Phaser.GameObjects.Text;
+  shieldBar: Phaser.GameObjects.Rectangle;
   statusText: Phaser.GameObjects.Text;
 }
 
@@ -225,7 +226,7 @@ export class BattleScene extends Phaser.Scene {
     this.startTurn();
   }
 
-    private spawnViews() {
+  private spawnViews() {
     (['player', 'enemy'] as const).forEach((team) => {
       const members = this.battle.units.filter((u) => u.team === team);
       const x = team === 'player' ? PLAYER_X : ENEMY_X;
@@ -274,8 +275,13 @@ export class BattleScene extends Phaser.Scene {
             strokeThickness: 3,
           })
           .setOrigin(0.5);
+        // Kalkan çubuğu: can barının üstünde ince mavi çizgi
+        const shieldBar = this.add
+          .rectangle(x - BOX / 2, y + 50, 0, 5, 0x6bb6ff)
+          .setOrigin(0, 0.5)
+          .setVisible(false);
 
-        const view: UnitView = { unit, x, y, box, ring, visual, hpBar, hpText, statusText };
+        const view: UnitView = { unit, x, y, box, ring, visual, hpBar, hpText, shieldBar, statusText };
         this.views.set(unit.id, view);
 
         // Önceki dalgada ölenler yıkık başlar
@@ -543,23 +549,37 @@ export class BattleScene extends Phaser.Scene {
 
       if (hit.missed) {
         sfx('miss');
-        this.floatText(tv, 'IŞKA', '#cccccc');
+        this.floatText(tv, 'ISKA', '#cccccc');
         return;
       }
 
       if (hit.kind === 'damage') {
-        sfx(hit.crit ? 'crit' : 'hit');
-        this.floatText(
-          tv,
-          `${hit.crit ? 'KRİTİK ' : ''}-${hit.amount}`,
-          hit.crit ? '#ff9f1c' : '#ffd166',
-          hit.crit ? 38 : 32,
-        );
-        tv.visual.hurt(hit.crit);
+        // Kalkanın emdiği kısım ayrı, cana işleyen kısım ayrı gösterilir
+        const hpDamage = hit.amount - hit.absorbed;
+        if (hpDamage > 0) {
+          sfx(hit.crit ? 'crit' : 'hit');
+          this.floatText(
+            tv,
+            `${hit.crit ? 'KRİTİK ' : ''}-${hpDamage}`,
+            hit.crit ? '#ff9f1c' : '#ffd166',
+            hit.crit ? 38 : 32,
+          );
+          tv.visual.hurt(hit.crit);
+        } else {
+          sfx('buff');
+          tv.visual.glow(0x6bb6ff);
+        }
+        if (hit.absorbed > 0) {
+          this.floatText(tv, `Kalkan -${hit.absorbed}`, '#7ab8ff', 22, hpDamage > 0 ? 34 : 0);
+        }
       } else if (hit.kind === 'heal') {
         sfx('heal');
         this.floatText(tv, `+${hit.amount}`, '#57cc99');
         tv.visual.glow(0x7dffb0);
+      } else if (hit.shieldGain > 0) {
+        sfx('buff');
+        this.floatText(tv, `+${hit.shieldGain} Kalkan`, '#7ab8ff');
+        tv.visual.glow(0x6bb6ff);
       } else if (hit.applied.length === 0) {
         this.floatText(tv, 'Etkisiz', '#cccccc', 22);
       } else {
@@ -592,6 +612,13 @@ export class BattleScene extends Phaser.Scene {
       av.visual.glow(0x7dffb0);
     }
 
+    // Öldürme kalkanı: kullanıcının kazandığı kalkan
+    if (result.selfShield > 0) {
+      sfx('buff');
+      this.floatText(av, `+${result.selfShield} Kalkan`, '#7ab8ff', 26, result.selfHeal > 0 ? 62 : 30);
+      av.visual.glow(0x6bb6ff);
+    }
+
     // Tüm can çubuklarını ve durum yazılarını güncelle
     this.views.forEach((v) => this.refreshView(v));
   }
@@ -603,7 +630,9 @@ export class BattleScene extends Phaser.Scene {
     const ratio = u.hp / u.maxHp;
     v.hpBar.width = BOX * ratio;
     v.hpBar.setFillStyle(ratio > 0.5 ? 0x57cc99 : ratio > 0.25 ? 0xf2c14e : 0xe5566d);
-    v.hpText.setText(`${u.hp}/${u.maxHp}`);
+    v.hpText.setText(u.shield > 0 ? `${u.hp}/${u.maxHp} (+${u.shield})` : `${u.hp}/${u.maxHp}`);
+    v.shieldBar.width = BOX * Math.min(1, u.shield / u.maxHp);
+    v.shieldBar.setVisible(u.shield > 0);
     v.statusText.setText(u.statuses.map((s) => `${STATUS_LABELS[s.type]} ${s.turns}`).join('\n'));
     if (u.hp <= 0) v.box.disableInteractive();
   }
@@ -824,7 +853,7 @@ export class BattleScene extends Phaser.Scene {
     this.info.setText('ZİNDAN TAMAMLANDI!');
     sfx('victory');
 
-    const lines: string[] = [`Altın: +${loot.gold.toLocaleString('tr-TR')}`];
+    const lines: string[] = loot.gold > 0 ? [`Altın: +${loot.gold.toLocaleString('tr-TR')}`] : [];
     for (const [id, n] of Object.entries(sale.kept)) {
       const item = getItem(id);
       const itemLabel =

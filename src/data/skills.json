@@ -157,7 +157,7 @@
     "accuracy": 0.95,
     "description": "Tek hedefe sert ısırık"
   },
-    {
+  {
     "id": "goblin-ambush",
     "name": "Sinsi Darbe",
     "effect": "damage",
@@ -176,5 +176,44 @@
     "cooldown": 3,
     "lifesteal": 0.05,
     "description": "Tek hedefe saldırır, verdiği hasarın %5'i kadar iyileşir"
+  },
+  {
+    "id": "shadow-harvest",
+    "name": "Ruh Hasadı",
+    "effect": "damage",
+    "target": "enemy",
+    "power": 1.5,
+    "cooldown": 2,
+    "killShield": 1.0,
+    "description": "Tek hedefe saldırır; rakip ölürse verdiği hasarın %100'ü kadar kalkan kazanır"
+  },
+  {
+    "id": "shadow-veil",
+    "name": "Gölge Perdesi",
+    "effect": "support",
+    "target": "allAllies",
+    "power": 0,
+    "cooldown": 4,
+    "shield": 1.2,
+    "description": "Tüm takıma saldırı gücünün %120'si kadar kalkan verir"
+  },
+  {
+    "id": "quake",
+    "name": "Yer Sarsıntısı",
+    "effect": "damage",
+    "target": "allEnemies",
+    "power": 0.9,
+    "cooldown": 3,
+    "description": "Tüm düşmanlara hasar verir"
+  },
+  {
+    "id": "stone-skin",
+    "name": "Taş Kalkanı",
+    "effect": "support",
+    "target": "allAllies",
+    "power": 0,
+    "cooldown": 4,
+    "shield": 0.8,
+    "description": "Tüm müttefiklere saldırı gücünün %80'i kadar kalkan verir"
   }
 ]
