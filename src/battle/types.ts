@@ -81,7 +81,7 @@ export interface HitResult {
   crit: boolean;
 
   applied: StatusType[]; // bu vuruşla hedefe uygulanan etkiler
-    absorbed: number; // kalkanın emdiği hasar
+  absorbed: number; // kalkanın emdiği hasar
   shieldGain: number; // bu vuruşla hedefe verilen kalkan
 }
 
@@ -91,7 +91,7 @@ export interface ActionResult {
   hits: HitResult[];
   selfApplied: StatusType[]; // kullanıcıya uygulanan etkiler
   selfHeal: number; // can çalma ile kullanıcıya dönen can
-    selfShield: number; // öldürme kalkanı ile kullanıcıya verilen kalkan
+  selfShield: number; // öldürme kalkanı ile kullanıcıya verilen kalkan
 }
 
 // Bir birimin sırası başlarken olanlar
@@ -159,6 +159,7 @@ export interface MapDef {
   gold?: { base: number; exponent: number }; // bölüm n altını = base × n^exponent
   itemDrops?: ItemDropConfig; // bölüme göre seviyeli ekipman düşmesi
   unlock?: { mapId: string; stage: number }; // bu haritanın açılma şartı
+  upgradeDrops?: { chance: number; min: number; max: number; perStage: number }; // + basma parçacıkları
   dungeon?: boolean; // zindan etiketi gösterilir
   enemyLevelOffset?: number; // düşman seviyesi = bölüm numarası + offset
   shards?: ShardDropConfig; // karakter parçası düşme ayarı

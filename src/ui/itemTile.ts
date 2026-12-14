@@ -168,7 +168,7 @@ export function drawItemTile(
     );
   }
 
-    if (!opts.equipped && opts.count !== undefined && opts.count > 1) {
+  if (!opts.equipped && opts.count !== undefined && opts.count > 1) {
     objects.push(
       scene.add
         .text(left + size - 6 * s, top + size - 5 * s, `x${opts.count}`, {
@@ -217,6 +217,9 @@ const MATERIAL_COLORS: Record<string, number> = {
   'goblin-fang': 0xf1ede0,
   'orc-hide': 0x9b6b43,
   'glow-crystal': 0x6fe3d1,
+  'upgrade-weapon': 0xcfd8e3,
+  'upgrade-armor': 0x9db4c9,
+  'upgrade-accessory': 0xf2b950,
 };
 
 // Meyve, parça ve malzeme simgeleri (merkez 0,0 olacak şekilde çizilir)
@@ -308,6 +311,45 @@ function drawStackIcon(
       g.fillTriangle(-6, 18, 2, -22, 10, 18);
       g.fillStyle(0xffffff, 0.4);
       g.fillTriangle(1, -18, 5, 6, 0, 8);
+      break;
+    case 'upgrade-weapon':
+      // Kırık kılıç parçası
+      g.fillStyle(color, 1);
+      g.fillPoints(
+        [{ x: -6, y: -20 }, { x: 9, y: -13 }, { x: 5, y: 18 }, { x: -11, y: 10 }],
+        true,
+      );
+      g.lineStyle(2, 0xffffff, 0.6);
+      g.lineBetween(-2, -14, 1, 12);
+      g.fillStyle(0xf2b950, 1);
+      g.fillCircle(8, 12, 3);
+      break;
+    case 'upgrade-armor':
+      // Zırh plakası parçası
+      g.fillStyle(color, 1);
+      g.fillPoints(
+        [
+          { x: -16, y: -12 },
+          { x: 0, y: -18 },
+          { x: 16, y: -10 },
+          { x: 12, y: 14 },
+          { x: -4, y: 18 },
+          { x: -14, y: 6 },
+        ],
+        true,
+      );
+      g.fillStyle(0x0b0c1e, 0.5);
+      g.fillCircle(-8, -6, 2.5);
+      g.fillCircle(8, -4, 2.5);
+      g.fillCircle(2, 10, 2.5);
+      break;
+    case 'upgrade-accessory':
+      // Kırık yüzük parçası
+      g.lineStyle(7, color, 1);
+      g.beginPath();
+      g.arc(0, 2, 14, 0.5, 4.3, false);
+      g.strokePath();
+      drawDiamond(g, 10, -10, 7, 0x6fe3d1);
       break;
     default:
       drawDiamond(g, 0, 0, 18, tint);

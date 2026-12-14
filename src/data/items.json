@@ -58,5 +58,26 @@
     "rarity": "epic",
     "exp": 2500,
     "description": "Bir karaktere 2500 tecrübe puanı verir"
+  },
+  {
+    "id": "upgrade-weapon",
+    "name": "Silah Parçacığı",
+    "type": "material",
+    "rarity": "rare",
+    "description": "Silahları +5 ve üstüne geliştirmek için kullanılır"
+  },
+  {
+    "id": "upgrade-armor",
+    "name": "Zırh Parçacığı",
+    "type": "material",
+    "rarity": "rare",
+    "description": "Zırhları +5 ve üstüne geliştirmek için kullanılır"
+  },
+  {
+    "id": "upgrade-accessory",
+    "name": "Yüzük Parçacığı",
+    "type": "material",
+    "rarity": "rare",
+    "description": "Aksesuarları +5 ve üstüne geliştirmek için kullanılır"
   }
 ]

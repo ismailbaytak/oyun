@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../audio';
 import { getCharacter, getItem } from '../data';
 import {
-  GOLD_MAX_PLUS,
+
   MAX_PLUS,
   RARITY_COLORS,
   RARITY_LABELS,
@@ -19,8 +19,8 @@ import {
   sellPrice,
   toggleLock,
   upgrade,
-  upgradeGoldCost,
   upgradeOdds,
+  upgradeCost,
 } from '../equipment';
 import { loadSave } from '../save';
 import type { EquipInstance, SaveData } from '../save';
@@ -30,6 +30,7 @@ import { addGoldBadge } from '../ui/gold';
 import { TILE_SIZE, drawItemTile } from '../ui/itemTile';
 import { CLASS_LABELS } from '../classes';
 import { addPanel, addTitle } from '../ui/panel';
+import type { UpgradeCost } from '../equipment';
 import type { EquipSlot, ItemDef } from '../battle/types';
 
 
@@ -350,10 +351,16 @@ export class WorkshopScene extends Phaser.Scene {
     kind: 'success' | 'destroyed' | 'fail',
     item: ItemDef,
     inst: EquipInstance,
-    cost: number,
+    cost: UpgradeCost | null,
   ) {
     this.closeModal();
 
+    // Harcananlar: altın ve/veya parçacık
+    const spent: string[] = [];
+    if (cost && cost.gold > 0) spent.push(`${fmt(cost.gold)} altın`);
+    if (cost?.materialId) {
+      spent.push(`${cost.materials} ${getItem(cost.materialId)?.name ?? 'malzeme'}`);
+    }
     const ok = kind === 'success';
     const modal = this.add.container(0, 0).setDepth(100);
     this.modal = modal;
@@ -423,7 +430,10 @@ export class WorkshopScene extends Phaser.Scene {
     );
     modal.add(
       this.add
-        .text(640, 466, `Harcanan altın: ${fmt(cost)}`, { fontSize: '16px', color: TEXT.accent })
+        .text(640, 466, `Harcanan: ${spent.join(' + ') || '-'}`, {
+          fontSize: '16px',
+          color: TEXT.accent,
+        })
         .setOrigin(0.5),
     );
 
@@ -526,40 +536,51 @@ export class WorkshopScene extends Phaser.Scene {
         fontSize: '15px',
         color: TEXT.muted,
       }),
-    );
-    const cost = upgradeGoldCost(item, plus);
+    ); 
+        const cost = upgradeCost(item, plus);
+    const materialName = cost?.materialId ? (getItem(cost.materialId)?.name ?? 'Malzeme') : '';
+    const ownedMaterials = cost?.materialId ? (save.inventory[cost.materialId] ?? 0) : 0;
+    const affordable =
+      cost !== null && save.gold >= cost.gold && ownedMaterials >= cost.materials;
+
     if (plus >= MAX_PLUS) {
       this.track(
         this.add.text(840, 396, 'Maksimum seviyeye ulaştı', { fontSize: '16px', color: TEXT.good }),
       );
     } else if (cost === null) {
       this.track(
-        this.add.text(
-          840,
-          396,
-          `+${GOLD_MAX_PLUS} sonrası için özel + basma malzemesi gerekir (yakında)`,
-          { fontSize: '16px', color: TEXT.info, wordWrap: { width: 390 } },
-        ),
+        this.add.text(840, 396, 'Bu eşya geliştirilemez', { fontSize: '16px', color: TEXT.bad }),
       );
     } else {
+      let y = 396;
+      if (cost.gold > 0) {
+        this.track(
+          this.add.text(840, y, `Altın: ${fmt(save.gold)} / ${fmt(cost.gold)}`, {
+            fontSize: '16px',
+            color: save.gold >= cost.gold ? TEXT.good : TEXT.bad,
+          }),
+        );
+        y += 24;
+      }
+      if (cost.materialId) {
+        this.track(
+          this.add.text(840, y, `${materialName}: ${ownedMaterials} / ${cost.materials}`, {
+            fontSize: '16px',
+            color: ownedMaterials >= cost.materials ? TEXT.good : TEXT.bad,
+          }),
+        );
+        y += 24;
+      }
       this.track(
-        this.add.text(840, 396, `Altın: ${fmt(save.gold)} / ${fmt(cost)}`, {
-          fontSize: '16px',
-          color: save.gold >= cost ? TEXT.good : TEXT.bad,
+        this.add.text(840, y + 2, 'Dikkat: başarısız olursa eşya yok olur.', {
+          fontSize: '14px',
+          color: TEXT.bad,
         }),
-      );
-      this.track(
-        this.add.text(
-          840,
-          422,
-          'Dikkat: geliştirme başarısız olursa eşya yok olur.',
-          { fontSize: '14px', color: TEXT.bad, wordWrap: { width: 390 } },
-        ),
       );
     }
 
     // Satır 1: Geliştir
-    const canUpgrade = cost !== null && save.gold >= cost;
+    const canUpgrade = affordable;
     const confirmingUpgrade = this.pending?.kind === 'upgrade' && this.pending.uid === inst.uid;
     const upgradeLabel = plus >= MAX_PLUS ? 'Maks. seviye' : confirmingUpgrade ? 'Onayla' : 'Geliştir';
 
@@ -583,14 +604,14 @@ export class WorkshopScene extends Phaser.Scene {
           this.message = result.message;
           if (result.outcome === 'success') {
             sfx('upgrade');
-            this.showUpgradeModal('success', item, { ...inst, level: plus + 1 }, cost ?? 0);
+            this.showUpgradeModal('success', item, { ...inst, level: plus + 1 }, cost);
           } else if (result.outcome === 'destroyed') {
             sfx('death');
             this.selectedUid = null;
-            this.showUpgradeModal('destroyed', item, inst, cost ?? 0);
+            this.showUpgradeModal('destroyed', item, inst, cost);
           } else if (result.outcome === 'fail') {
             sfx('miss');
-            this.showUpgradeModal('fail', item, inst, cost ?? 0);
+            this.showUpgradeModal('fail', item, inst, cost);
           } else {
             sfx('error');
           }
@@ -653,7 +674,7 @@ export class WorkshopScene extends Phaser.Scene {
 
     this.track(
       this.add
-        .text(1030, 604, 'Yakında: + basma malzemeleri ve diğer ekipman işlemleri', {
+        .text(1030, 604, 'Parçacıklar Kadim Demirhane haritasından düşer', {
           fontSize: '13px',
           color: TEXT.muted,
         })

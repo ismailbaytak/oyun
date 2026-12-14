@@ -6,6 +6,7 @@ import {
   rollExpFruits,
   rollGold,
   rollItemDrops,
+  rollUpgradeDrops,
 } from './data';
 import { autoSellDrops } from './equipment';
 import { addGold, addItems, getStageProgress, loadSave, writeSave } from './save';
@@ -86,6 +87,7 @@ export interface AfkEstimate {
   exp: number;
   gold: number;
   items: number;
+  materials: number;
 }
 
 // Arayüzde gösterilen beklenen ödül (tahmini)
@@ -93,11 +95,15 @@ export function estimateAfk(map: MapDef, stage: number, minutes: number): AfkEst
   const runs = afkRuns(minutes);
   const k = runs * cfg.efficiency;
   const chanceSum = map.itemDrops ? map.itemDrops.chances.reduce((a, b) => a + b, 0) : 0;
+  const up = map.upgradeDrops;
   return {
     runs,
     exp: map.exp ? Math.round(k * map.exp.base * Math.pow(stage, map.exp.exponent)) : 0,
     gold: map.gold ? Math.round(k * map.gold.base * Math.pow(stage, map.gold.exponent)) : 0,
     items: Math.round(k * chanceSum * 10) / 10,
+    materials: up
+      ? Math.round(k * 3 * up.chance * ((up.min + up.max) / 2 + Math.floor(stage * up.perStage)))
+      : 0,
   };
 }
 
@@ -116,6 +122,7 @@ export function rollAfkRewards(
       rollDrops(map, rng, cfg.efficiency),
       rollExpFruits(map, stage, cfg.efficiency, rng),
       rollItemDrops(map, stage, rng, cfg.efficiency),
+      rollUpgradeDrops(map, stage, rng, cfg.efficiency),
     ];
     for (const part of parts) {
       for (const [id, n] of Object.entries(part)) drops[id] = (drops[id] ?? 0) + n;

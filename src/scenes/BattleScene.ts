@@ -16,6 +16,7 @@ import {
   rollExpFruits,
   rollGold,
   rollItemDrops,
+  rollUpgradeDrops
 } from '../data';
 import { getDungeon, recordDungeonClear, rollDungeonLoot } from '../dungeons';
 import { autoSellDrops, getLoadoutBonus } from '../equipment';
@@ -135,7 +136,7 @@ export class BattleScene extends Phaser.Scene {
     // Düşman seviyesi: haritada bölüm numarası, zindanda zindan seviyesi (boss'ta bonus)
     const enemyLevel = dungeon
       ? dungeon.enemyLevel + (isBossWave ? (dungeon.bossLevelBonus ?? 0) : 0)
-      : this.stage;
+      : this.stage + (map.enemyLevelOffset ?? 0);
 
     const playerUnits = this.teamIds.map((id, i) => {
       const level = getLevelState(save, id).level;
@@ -756,7 +757,11 @@ export class BattleScene extends Phaser.Scene {
     const bonus = first ? FIRST_CLEAR_BONUS : 1;
 
     const drops = { ...rollDrops(map) };
-    for (const part of [rollExpFruits(map, this.stage, bonus), rollItemDrops(map, this.stage)]) {
+    for (const part of [
+      rollExpFruits(map, this.stage, bonus),
+      rollItemDrops(map, this.stage),
+      rollUpgradeDrops(map, this.stage),
+    ]) {
       for (const [id, n] of Object.entries(part)) drops[id] = (drops[id] ?? 0) + n;
     }
     const gold = rollGold(map, this.stage, bonus);

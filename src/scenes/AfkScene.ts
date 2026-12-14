@@ -134,6 +134,7 @@ export class AfkScene extends Phaser.Scene {
     if (map.exp) rewards.push('Tecrübe meyveleri');
     if (map.gold) rewards.push('Altın');
     if (map.itemDrops) rewards.push('Seviyeli ekipman');
+    if (map.upgradeDrops) rewards.push('+ Basma parçacıkları');
 
     this.track(
       this.add.text(textX, y - 8, `AFK bölümü: ${check.stage} (tamamladığın en yüksek bölüm)`, {

@@ -20,6 +20,12 @@ interface GearConfig {
   tierNames: Record<string, string>;
   maxPlus: number;
   plusRules: { success: number; destroy: number }[];
+  materials: {
+    alsoGold: boolean;
+    base: number[];
+    perTier: number;
+    ids: Record<EquipSlot, string>;
+  };
   sell: { base: number; levelExponent: number; plusFactor: number };
   goldMaxPlus: number;
   plusBonus: number;
@@ -115,4 +121,21 @@ export function sellPrice(itemLevel: number, plus: number): number {
   const raw =
     cfg.sell.base * Math.pow(itemLevel, cfg.sell.levelExponent) * (1 + cfg.sell.plusFactor * plus);
   return Math.max(1, Math.round(raw));
+}
+
+export const MATERIALS_ALSO_GOLD = cfg.materials.alsoGold;
+
+// Bir yuvanın + basma parçacığının eşya kimliği
+export function upgradeMaterialId(slot: EquipSlot): string {
+  return cfg.materials.ids[slot];
+}
+
+// +5 ve sonrası için gereken parçacık adedi (plus = eşyanın şu anki + seviyesi).
+// Altın aşamasındaki ya da maksimumdaki eşyalar için null.
+export function materialCost(itemLevel: number, plus: number): number | null {
+  if (plus < cfg.goldMaxPlus || plus >= cfg.maxPlus) return null;
+  const tierIndex = Math.max(0, cfg.tiers.indexOf(itemLevel));
+  const bases = cfg.materials.base;
+  const base = bases[plus - cfg.goldMaxPlus] ?? bases[bases.length - 1];
+  return Math.max(1, Math.round(base + cfg.materials.perTier * tierIndex));
 }

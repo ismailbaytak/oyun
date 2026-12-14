@@ -208,6 +208,12 @@ export class StageSelectScene extends Phaser.Scene {
         `eşya şansı %${Math.round(itemInfo.chance * 100)} (Sv ${itemInfo.minLevel}-${itemInfo.maxLevel})`,
       );
     }
+    if (map.upgradeDrops) {
+      const up = map.upgradeDrops;
+      const each =
+        Math.round(up.chance * ((up.min + up.max) / 2 + Math.floor(n * up.perStage)) * 10) / 10;
+      parts.push(`her tür için ~${each} parçacık`);
+    }
     if (map.shards) {
       const names = map.shards.pool
         .map((p) => getCharacter(p.characterId)?.name ?? p.characterId)
@@ -259,7 +265,7 @@ export class StageSelectScene extends Phaser.Scene {
     }
 
     this.track(
-       createButton(
+      createButton(
         this,
         1040,
         565,

@@ -26,6 +26,22 @@
     "50": "Ölümsüz"
   },
   "maxPlus": 9,
+  "materials": {
+    "alsoGold": true,
+    "base": [
+      1.0,
+      1.6,
+      2.0,
+      2.6,
+      3.6
+    ],
+    "perTier": 0.5,
+    "ids": {
+      "weapon": "upgrade-weapon",
+      "armor": "upgrade-armor",
+      "accessory": "upgrade-accessory"
+    }
+  },
   "plusRules": [
     {
       "success": 1.0,

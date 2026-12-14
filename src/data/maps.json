@@ -6,17 +6,182 @@
     "background": "forest",
     "stageCount": 30,
     "stages": [
-      { "from": 1, "to": 2, "waves": [["goblin", "goblin"]] },
-      { "from": 3, "to": 5, "waves": [["goblin", "goblin"], ["goblin", "wolf", "goblin"]] },
-      { "from": 6, "to": 9, "waves": [["goblin", "wolf"], ["wolf", "goblin", "wolf"], ["goblin", "goblin", "wolf"]] },
-      { "from": 10, "to": 10, "waves": [["goblin", "wolf", "goblin"], ["wolf", "wolf", "goblin"], ["orc", "goblin", "wolf"]] },
-      { "from": 11, "to": 14, "waves": [["wolf", "goblin", "wolf"], ["goblin", "orc", "wolf"], ["orc", "goblin", "goblin"]] },
-      { "from": 15, "to": 19, "waves": [["orc", "wolf", "goblin"], ["wolf", "wolf", "orc"], ["orc", "goblin", "orc"]] },
-      { "from": 20, "to": 20, "waves": [["orc", "wolf", "wolf"], ["orc", "goblin", "orc"], ["orc", "orc", "wolf"]] },
-      { "from": 21, "to": 29, "waves": [["orc", "wolf", "orc"], ["wolf", "orc", "orc"], ["orc", "orc", "goblin"]] },
-      { "from": 30, "to": 30, "waves": [["orc", "wolf", "orc"], ["orc", "orc", "wolf"], ["orc", "orc", "orc"]] }
+      {
+        "from": 1,
+        "to": 2,
+        "waves": [
+          [
+            "goblin",
+            "goblin"
+          ]
+        ]
+      },
+      {
+        "from": 3,
+        "to": 5,
+        "waves": [
+          [
+            "goblin",
+            "goblin"
+          ],
+          [
+            "goblin",
+            "wolf",
+            "goblin"
+          ]
+        ]
+      },
+      {
+        "from": 6,
+        "to": 9,
+        "waves": [
+          [
+            "goblin",
+            "wolf"
+          ],
+          [
+            "wolf",
+            "goblin",
+            "wolf"
+          ],
+          [
+            "goblin",
+            "goblin",
+            "wolf"
+          ]
+        ]
+      },
+      {
+        "from": 10,
+        "to": 10,
+        "waves": [
+          [
+            "goblin",
+            "wolf",
+            "goblin"
+          ],
+          [
+            "wolf",
+            "wolf",
+            "goblin"
+          ],
+          [
+            "orc",
+            "goblin",
+            "wolf"
+          ]
+        ]
+      },
+      {
+        "from": 11,
+        "to": 14,
+        "waves": [
+          [
+            "wolf",
+            "goblin",
+            "wolf"
+          ],
+          [
+            "goblin",
+            "orc",
+            "wolf"
+          ],
+          [
+            "orc",
+            "goblin",
+            "goblin"
+          ]
+        ]
+      },
+      {
+        "from": 15,
+        "to": 19,
+        "waves": [
+          [
+            "orc",
+            "wolf",
+            "goblin"
+          ],
+          [
+            "wolf",
+            "wolf",
+            "orc"
+          ],
+          [
+            "orc",
+            "goblin",
+            "orc"
+          ]
+        ]
+      },
+      {
+        "from": 20,
+        "to": 20,
+        "waves": [
+          [
+            "orc",
+            "wolf",
+            "wolf"
+          ],
+          [
+            "orc",
+            "goblin",
+            "orc"
+          ],
+          [
+            "orc",
+            "orc",
+            "wolf"
+          ]
+        ]
+      },
+      {
+        "from": 21,
+        "to": 29,
+        "waves": [
+          [
+            "orc",
+            "wolf",
+            "orc"
+          ],
+          [
+            "wolf",
+            "orc",
+            "orc"
+          ],
+          [
+            "orc",
+            "orc",
+            "goblin"
+          ]
+        ]
+      },
+      {
+        "from": 30,
+        "to": 30,
+        "waves": [
+          [
+            "orc",
+            "wolf",
+            "orc"
+          ],
+          [
+            "orc",
+            "orc",
+            "wolf"
+          ],
+          [
+            "orc",
+            "orc",
+            "orc"
+          ]
+        ]
+      }
     ],
-    "exp": { "base": 40, "exponent": 1.5 },
+    "exp": {
+      "base": 40,
+      "exponent": 1.5
+    },
     "drops": []
   },
   {
@@ -24,35 +189,356 @@
     "name": "Taş Mağara",
     "description": "Kristallerle dolu eski bir mağara: ekipman ve altın burada bulunur",
     "background": "cave",
-    "unlock": { "mapId": "goblin-forest", "stage": 5 },
+    "unlock": {
+      "mapId": "goblin-forest",
+      "stage": 5
+    },
     "stageCount": 50,
     "stages": [
-      { "from": 1, "to": 4, "waves": [["skeleton", "skeleton"]] },
-      { "from": 5, "to": 9, "waves": [["skeleton", "skeleton"], ["skeleton", "skeleton", "skeleton"]] },
-      { "from": 10, "to": 10, "waves": [["skeleton", "skeleton", "skeleton"], ["skeleton", "orc", "skeleton"], ["golem", "skeleton"]] },
-      { "from": 11, "to": 19, "waves": [["skeleton", "skeleton", "orc"], ["orc", "skeleton", "skeleton"], ["golem", "skeleton", "skeleton"]] },
-      { "from": 20, "to": 20, "waves": [["orc", "skeleton", "orc"], ["golem", "orc"], ["golem", "skeleton", "golem"]] },
-      { "from": 21, "to": 29, "waves": [["skeleton", "orc", "golem"], ["golem", "orc", "skeleton"], ["golem", "golem", "skeleton"]] },
-      { "from": 30, "to": 30, "waves": [["orc", "golem", "orc"], ["golem", "golem", "skeleton"], ["golem", "golem", "golem"]] },
-      { "from": 31, "to": 39, "waves": [["golem", "orc", "golem"], ["golem", "golem", "orc"], ["golem", "golem", "golem"]] },
-      { "from": 40, "to": 40, "waves": [["golem", "golem", "orc"], ["golem", "golem", "golem"], ["golem", "golem", "golem"]] },
-      { "from": 41, "to": 50, "waves": [["golem", "golem", "golem"], ["golem", "golem", "golem"], ["golem", "golem", "golem"]] }
+      {
+        "from": 1,
+        "to": 4,
+        "waves": [
+          [
+            "skeleton",
+            "skeleton"
+          ]
+        ]
+      },
+      {
+        "from": 5,
+        "to": 9,
+        "waves": [
+          [
+            "skeleton",
+            "skeleton"
+          ],
+          [
+            "skeleton",
+            "skeleton",
+            "skeleton"
+          ]
+        ]
+      },
+      {
+        "from": 10,
+        "to": 10,
+        "waves": [
+          [
+            "skeleton",
+            "skeleton",
+            "skeleton"
+          ],
+          [
+            "skeleton",
+            "orc",
+            "skeleton"
+          ],
+          [
+            "golem",
+            "skeleton"
+          ]
+        ]
+      },
+      {
+        "from": 11,
+        "to": 19,
+        "waves": [
+          [
+            "skeleton",
+            "skeleton",
+            "orc"
+          ],
+          [
+            "orc",
+            "skeleton",
+            "skeleton"
+          ],
+          [
+            "golem",
+            "skeleton",
+            "skeleton"
+          ]
+        ]
+      },
+      {
+        "from": 20,
+        "to": 20,
+        "waves": [
+          [
+            "orc",
+            "skeleton",
+            "orc"
+          ],
+          [
+            "golem",
+            "orc"
+          ],
+          [
+            "golem",
+            "skeleton",
+            "golem"
+          ]
+        ]
+      },
+      {
+        "from": 21,
+        "to": 29,
+        "waves": [
+          [
+            "skeleton",
+            "orc",
+            "golem"
+          ],
+          [
+            "golem",
+            "orc",
+            "skeleton"
+          ],
+          [
+            "golem",
+            "golem",
+            "skeleton"
+          ]
+        ]
+      },
+      {
+        "from": 30,
+        "to": 30,
+        "waves": [
+          [
+            "orc",
+            "golem",
+            "orc"
+          ],
+          [
+            "golem",
+            "golem",
+            "skeleton"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ]
+        ]
+      },
+      {
+        "from": 31,
+        "to": 39,
+        "waves": [
+          [
+            "golem",
+            "orc",
+            "golem"
+          ],
+          [
+            "golem",
+            "golem",
+            "orc"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ]
+        ]
+      },
+      {
+        "from": 40,
+        "to": 40,
+        "waves": [
+          [
+            "golem",
+            "golem",
+            "orc"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ]
+        ]
+      },
+      {
+        "from": 41,
+        "to": 50,
+        "waves": [
+          [
+            "golem",
+            "golem",
+            "golem"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ]
+        ]
+      }
     ],
-    "gold": { "base": 30, "exponent": 1.3 },
-    "itemDrops": { "chances": [0.3, 0.08], "milestoneBonus": 0.3, "lookAhead": 3, "lookBehind": 14 },
+    "gold": {
+      "base": 30,
+      "exponent": 1.3
+    },
+    "itemDrops": {
+      "chances": [
+        0.3,
+        0.08
+      ],
+      "milestoneBonus": 0.3,
+      "lookAhead": 3,
+      "lookBehind": 14
+    },
     "drops": []
   },
   {
-    "id": "orc-fortress",
-    "name": "Ork Kalesi",
-    "description": "Zorlu ork birlikleri",
+    "id": "ancient-forge",
+    "name": "Kadim Demirhane",
+    "description": "Ork ve golemlerin işlettiği demirhane: + basma parçacıkları burada düşer",
     "background": "fortress",
-    "enabled": false,
-    "waves": [
-      ["orc", "orc"],
-      ["golem", "orc"],
-      ["golem", "orc", "golem"]
+    "unlock": {
+      "mapId": "stone-caves",
+      "stage": 10
+    },
+    "enemyLevelOffset": 12,
+    "stageCount": 30,
+    "stages": [
+      {
+        "from": 1,
+        "to": 5,
+        "waves": [
+          [
+            "golemit",
+            "golemit"
+          ],
+          [
+            "orc",
+            "golemit",
+            "rune-guardian"
+          ]
+        ]
+      },
+      {
+        "from": 6,
+        "to": 10,
+        "waves": [
+          [
+            "orc",
+            "golemit",
+            "orc"
+          ],
+          [
+            "golem",
+            "rune-guardian",
+            "golemit"
+          ],
+          [
+            "orc",
+            "golem",
+            "orc"
+          ]
+        ]
+      },
+      {
+        "from": 11,
+        "to": 19,
+        "waves": [
+          [
+            "golem",
+            "orc",
+            "rune-guardian"
+          ],
+          [
+            "orc",
+            "golem",
+            "golem"
+          ],
+          [
+            "golem",
+            "rune-guardian",
+            "golem"
+          ]
+        ]
+      },
+      {
+        "from": 20,
+        "to": 20,
+        "waves": [
+          [
+            "golem",
+            "golem",
+            "rune-guardian"
+          ],
+          [
+            "orc",
+            "golem",
+            "golem"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ]
+        ]
+      },
+      {
+        "from": 21,
+        "to": 29,
+        "waves": [
+          [
+            "golem",
+            "orc",
+            "golem"
+          ],
+          [
+            "golem",
+            "golem",
+            "rune-guardian"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ]
+        ]
+      },
+      {
+        "from": 30,
+        "to": 30,
+        "waves": [
+          [
+            "golem",
+            "rune-guardian",
+            "golem"
+          ],
+          [
+            "golem",
+            "golem",
+            "golem"
+          ],
+          [
+            "ancient-golem"
+          ]
+        ]
+      }
     ],
+    "upgradeDrops": {
+      "chance": 0.8,
+      "min": 1,
+      "max": 2,
+      "perStage": 0.1
+    },
     "drops": []
   }
 ]

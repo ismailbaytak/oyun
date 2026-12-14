@@ -5,7 +5,7 @@ import mapsJson from './maps.json';
 import { shardId } from '../shards';
 import { statsAtLevel } from '../leveling';
 
-import { GEAR_SLOTS, GEAR_TIERS, gearId, generateGearItems, variantsOf } from '../gear';
+import { GEAR_SLOTS, GEAR_TIERS, gearId, generateGearItems, upgradeMaterialId, variantsOf } from '../gear';
 import type { CharacterDef, ItemDef, MapDef, SkillDef, StatBonus, Team, Unit } from '../battle/types';
 
 const skills = skillsJson as unknown as SkillDef[];
@@ -254,4 +254,24 @@ export function rollGold(
   if (!map.gold) return 0;
   const raw = map.gold.base * Math.pow(stage, map.gold.exponent) * bonus * (0.85 + rng() * 0.3);
   return Math.max(1, Math.round(raw));
+}
+
+// Bölüm sonunda düşen + basma parçacıkları: her yuva türü için ayrı zar atılır
+export function rollUpgradeDrops(
+  map: MapDef,
+  stage: number,
+  rng: () => number = Math.random,
+  chanceScale = 1,
+): Record<string, number> {
+  const cfg = map.upgradeDrops;
+  if (!cfg) return {};
+
+  const result: Record<string, number> = {};
+  for (const slot of GEAR_SLOTS) {
+    if (rng() >= cfg.chance * chanceScale) continue;
+    const base = cfg.min + Math.floor(rng() * (cfg.max - cfg.min + 1));
+    const id = upgradeMaterialId(slot);
+    result[id] = (result[id] ?? 0) + base + Math.floor(stage * cfg.perStage);
+  }
+  return result;
 }

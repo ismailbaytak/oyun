@@ -3,12 +3,15 @@ import { getCharacter, getItem } from './data';
 import {
   GEAR_TIERS,
   GOLD_MAX_PLUS,
+  MATERIALS_ALSO_GOLD,
   MAX_PLUS,
   REQUIRE_CHARACTER_LEVEL,
   SHARED_VARIANT,
   computeBonus,
   goldCost,
+  materialCost,
   sellPrice,
+  upgradeMaterialId,
   upgradeOdds,
 } from './gear';
 import { getLevelState } from './progression';
@@ -72,6 +75,28 @@ export function formatBonus(bonus: StatBonus): string {
 export function upgradeGoldCost(item: ItemDef, plus: number): number | null {
   if (item.itemLevel === undefined || plus >= GOLD_MAX_PLUS) return null;
   return goldCost(item.itemLevel, plus);
+}
+export interface UpgradeCost {
+  gold: number;
+  materialId: string | null; // + basma parçacığı (altın aşamasında null)
+  materials: number;
+}
+
+// Bir sonraki + seviyesinin maliyeti: +4'e kadar altın, +5'ten sonra yuvanın parçacığı
+export function upgradeCost(item: ItemDef, plus: number): UpgradeCost | null {
+  if (item.itemLevel === undefined || !item.slot || plus >= MAX_PLUS) return null;
+
+  if (plus < GOLD_MAX_PLUS) {
+    return { gold: goldCost(item.itemLevel, plus), materialId: null, materials: 0 };
+  }
+
+  const materials = materialCost(item.itemLevel, plus);
+  if (materials === null) return null;
+  return {
+    gold: MATERIALS_ALSO_GOLD ? goldCost(item.itemLevel, plus) : 0,
+    materialId: upgradeMaterialId(item.slot),
+    materials,
+  };
 }
 
 // Bir ekipman parçasını şu an takan karakterin id'si
@@ -157,6 +182,8 @@ export function unequip(characterId: string, slot: EquipSlot) {
 
 // Altınla geliştirme: +4'e kadar. Her denemede altın harcanır; başarısızlıkta
 // eşya risk tablosuna göre yok olabilir. Sonrası özel malzeme gerektirir (sonraki aşama).
+ // Geliştirme: +4'e kadar altın, sonrası parçacık. Her denemede maliyet harcanır;
+// başarısızlıkta eşya risk tablosuna göre yok olabilir.
 export function upgrade(uid: string, rng: () => number = Math.random): UpgradeResult {
   const blocked = (message: string): UpgradeResult => ({ ok: false, message, outcome: 'blocked' });
 
@@ -167,14 +194,27 @@ export function upgrade(uid: string, rng: () => number = Math.random): UpgradeRe
 
   if (inst.level >= MAX_PLUS) return blocked(`Bu eşya zaten +${MAX_PLUS}`);
 
-  const cost = upgradeGoldCost(item, inst.level);
-  if (cost === null) {
-    return blocked(`+${GOLD_MAX_PLUS} sonrası için özel + basma malzemesi gerekir (yakında)`);
+  const cost = upgradeCost(item, inst.level);
+  if (!cost) return blocked('Bu eşya geliştirilemez');
+  if (save.gold < cost.gold) return blocked('Yeterli altın yok');
+
+  if (cost.materialId) {
+    const owned = save.inventory[cost.materialId] ?? 0;
+    if (owned < cost.materials) {
+      const name = getItem(cost.materialId)?.name ?? 'Malzeme';
+      return blocked(`Yeterli ${name} yok (${owned}/${cost.materials})`);
+    }
   }
-  if (save.gold < cost) return blocked('Yeterli altın yok');
 
   const odds = upgradeOdds(inst.level + 1);
-  save.gold -= cost; // başarılı da olsa başarısız da olsa altın harcanır
+
+  // Başarılı da olsa başarısız da olsa maliyet harcanır
+  save.gold -= cost.gold;
+  if (cost.materialId) {
+    const left = (save.inventory[cost.materialId] ?? 0) - cost.materials;
+    if (left > 0) save.inventory[cost.materialId] = left;
+    else delete save.inventory[cost.materialId];
+  }
 
   if (rng() < odds.success) {
     inst.level++;

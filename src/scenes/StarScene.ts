@@ -264,7 +264,7 @@ export class StarScene extends Phaser.Scene {
     });
 
     // Parçanın düştüğü zindanlar
-        const sources = getDungeons()
+    const sources = getDungeons()
       .filter(
         (d) =>
           d.rewards.shards?.some((s) => s.characterId === def.id) ||

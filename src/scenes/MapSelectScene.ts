@@ -133,6 +133,7 @@ export class MapSelectScene extends Phaser.Scene {
     if (map.exp) rewards.push('Tecrübe meyveleri');
     if (map.gold) rewards.push('Altın');
     if (map.itemDrops) rewards.push('Seviyeli ekipman');
+        if (map.upgradeDrops) rewards.push('+ Basma parçacıkları');
     if (map.shards) rewards.push('Karakter parçaları');
     rewards.push(...map.drops.map((d) => getItem(d.itemId)?.name ?? d.itemId));
 
