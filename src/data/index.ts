@@ -5,7 +5,7 @@ import mapsJson from './maps.json';
 import { shardId } from '../shards';
 import { statsAtLevel } from '../leveling';
 
-import { GEAR_SLOTS, GEAR_TIERS, gearId, generateGearItems, upgradeMaterialId, variantsOf } from '../gear';
+import { GEAR_SLOTS, GEAR_TIERS, SMITH_ITEM_ID, gearId, generateGearItems, upgradeMaterialId, variantsOf } from '../gear';
 import type { CharacterDef, ItemDef, MapDef, SkillDef, StatBonus, Team, Unit } from '../battle/types';
 
 const skills = skillsJson as unknown as SkillDef[];
@@ -272,6 +272,10 @@ export function rollUpgradeDrops(
     const base = cfg.min + Math.floor(rng() * (cfg.max - cfg.min + 1));
     const id = upgradeMaterialId(slot);
     result[id] = (result[id] ?? 0) + base + Math.floor(stage * cfg.perStage);
+  }
+  const sm = cfg.smith;
+  if (sm && rng() < (sm.chance + stage * sm.perStage) * chanceScale) {
+    result[SMITH_ITEM_ID] = (result[SMITH_ITEM_ID] ?? 0) + 1;
   }
   return result;
 }

@@ -220,6 +220,7 @@ const MATERIAL_COLORS: Record<string, number> = {
   'upgrade-weapon': 0xcfd8e3,
   'upgrade-armor': 0x9db4c9,
   'upgrade-accessory': 0xf2b950,
+  'smith-part': 0xe07a3f,
 };
 
 // Meyve, parça ve malzeme simgeleri (merkez 0,0 olacak şekilde çizilir)
@@ -350,6 +351,17 @@ function drawStackIcon(
       g.arc(0, 2, 14, 0.5, 4.3, false);
       g.strokePath();
       drawDiamond(g, 10, -10, 7, 0x6fe3d1);
+      break;
+    case 'smith-part':
+      // Demirci çekici
+      g.fillStyle(0x8a6a4a, 1);
+      g.fillRect(-2, -4, 5, 24);
+      g.fillStyle(color, 1);
+      g.fillRect(-15, -18, 30, 14);
+      g.fillStyle(0xffffff, 0.35);
+      g.fillRect(-13, -16, 26, 3);
+      g.fillStyle(0xf2b950, 1);
+      g.fillCircle(11, 14, 3);
       break;
     default:
       drawDiamond(g, 0, 0, 18, tint);

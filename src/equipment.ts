@@ -13,6 +13,10 @@ import {
   sellPrice,
   upgradeMaterialId,
   upgradeOdds,
+  SMITH_ITEM_ID,
+  SMITH_MAX_PIECES,
+  SMITH_MAX_SUCCESS,
+  smithBonus,
 } from './gear';
 import { getLevelState } from './progression';
 import { loadSave, updateSettings, writeSave } from './save';
@@ -182,9 +186,13 @@ export function unequip(characterId: string, slot: EquipSlot) {
 
 // Altınla geliştirme: +4'e kadar. Her denemede altın harcanır; başarısızlıkta
 // eşya risk tablosuna göre yok olabilir. Sonrası özel malzeme gerektirir (sonraki aşama).
- // Geliştirme: +4'e kadar altın, sonrası parçacık. Her denemede maliyet harcanır;
+// Geliştirme: +4'e kadar altın, sonrası parçacık. Her denemede maliyet harcanır;
 // başarısızlıkta eşya risk tablosuna göre yok olabilir.
-export function upgrade(uid: string, rng: () => number = Math.random): UpgradeResult {
+export function upgrade(
+  uid: string,
+  rng: () => number = Math.random,
+  smithPieces = 0,
+): UpgradeResult {
   const blocked = (message: string): UpgradeResult => ({ ok: false, message, outcome: 'blocked' });
 
   const save = loadSave();
@@ -205,8 +213,19 @@ export function upgrade(uid: string, rng: () => number = Math.random): UpgradeRe
       return blocked(`Yeterli ${name} yok (${owned}/${cost.materials})`);
     }
   }
+    // Demirci Parçası: sadece parçacık aşamasında (+5 ve üstü)
+  let pieces = 0;
+  if (smithPieces > 0 && cost.materialId) {
+    pieces = Math.min(Math.floor(smithPieces), SMITH_MAX_PIECES);
+    const ownedSmith = save.inventory[SMITH_ITEM_ID] ?? 0;
+    if (ownedSmith < pieces) return blocked('Yeterli Demirci Parçası yok');
+  }
 
-  const odds = upgradeOdds(inst.level + 1);
+    const odds = upgradeOdds(inst.level + 1);
+  const successChance =
+    pieces > 0
+      ? Math.max(odds.success, Math.min(SMITH_MAX_SUCCESS, odds.success + smithBonus(pieces)))
+      : odds.success;
 
   // Başarılı da olsa başarısız da olsa maliyet harcanır
   save.gold -= cost.gold;
@@ -215,8 +234,13 @@ export function upgrade(uid: string, rng: () => number = Math.random): UpgradeRe
     if (left > 0) save.inventory[cost.materialId] = left;
     else delete save.inventory[cost.materialId];
   }
+    if (pieces > 0) {
+    const leftSmith = (save.inventory[SMITH_ITEM_ID] ?? 0) - pieces;
+    if (leftSmith > 0) save.inventory[SMITH_ITEM_ID] = leftSmith;
+    else delete save.inventory[SMITH_ITEM_ID];
+  }
 
-  if (rng() < odds.success) {
+  if (rng() < successChance) {
     inst.level++;
     writeSave(save);
     return { ok: true, message: `${item.name} +${inst.level} oldu!`, outcome: 'success' };

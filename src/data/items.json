@@ -79,5 +79,12 @@
     "type": "material",
     "rarity": "rare",
     "description": "Aksesuarları +5 ve üstüne geliştirmek için kullanılır"
+  },
+  {
+    "id": "smith-part",
+    "name": "Demirci Parçası",
+    "type": "material",
+    "rarity": "epic",
+    "description": "+5 ve üstü geliştirmede başarı şansını artırır"
   }
 ]

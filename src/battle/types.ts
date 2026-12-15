@@ -159,7 +159,13 @@ export interface MapDef {
   gold?: { base: number; exponent: number }; // bölüm n altını = base × n^exponent
   itemDrops?: ItemDropConfig; // bölüme göre seviyeli ekipman düşmesi
   unlock?: { mapId: string; stage: number }; // bu haritanın açılma şartı
-  upgradeDrops?: { chance: number; min: number; max: number; perStage: number }; // + basma parçacıkları
+  upgradeDrops?: {
+    chance: number;
+    min: number;
+    max: number;
+    perStage: number;
+    smith?: { chance: number; perStage: number };
+  };
   dungeon?: boolean; // zindan etiketi gösterilir
   enemyLevelOffset?: number; // düşman seviyesi = bölüm numarası + offset
   shards?: ShardDropConfig; // karakter parçası düşme ayarı

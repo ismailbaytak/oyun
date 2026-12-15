@@ -26,6 +26,7 @@ interface GearConfig {
     perTier: number;
     ids: Record<EquipSlot, string>;
   };
+    smith: { itemId: string; bonusPerPiece: number; maxPieces: number; maxSuccess: number };
   sell: { base: number; levelExponent: number; plusFactor: number };
   goldMaxPlus: number;
   plusBonus: number;
@@ -138,4 +139,13 @@ export function materialCost(itemLevel: number, plus: number): number | null {
   const bases = cfg.materials.base;
   const base = bases[plus - cfg.goldMaxPlus] ?? bases[bases.length - 1];
   return Math.max(1, Math.round(base + cfg.materials.perTier * tierIndex));
+}
+
+export const SMITH_ITEM_ID = cfg.smith.itemId;
+export const SMITH_MAX_PIECES = cfg.smith.maxPieces;
+export const SMITH_MAX_SUCCESS = cfg.smith.maxSuccess;
+
+// Demirci Parçası kullanımıyla gelen ek başarı şansı
+export function smithBonus(pieces: number): number {
+  return Math.max(0, Math.min(pieces, cfg.smith.maxPieces)) * cfg.smith.bonusPerPiece;
 }
