@@ -1,6 +1,6 @@
 export type Team = 'player' | 'enemy';
 export type SkillEffect = 'damage' | 'heal' | 'support';
-export type TargetType = 'enemy' | 'allEnemies' | 'ally' | 'allAllies';
+export type TargetType = 'enemy' | 'allEnemies' | 'lowestEnemies' | 'ally' | 'allAllies';
 export type StatusType = 'poison' | 'stun' | 'atkUp' | 'atkDown' | 'defUp' | 'defDown';
 
 // Bir yeteneğin uyguladığı durum etkisi
@@ -25,6 +25,8 @@ export interface SkillDef {
   critChance?: number; // varsa bu yetenekte kritik şansı (karakterinkiyle yüksek olan geçerli)
   lifesteal?: number; // verilen hasarın bu oranı kadar kullanıcı iyileşir (0.05 = %5)
   killShield?: number; // hedef ölürse verilen hasarın bu oranı kadar kalkan kazanılır (1 = %100)
+  targetCount?: number; // 'lowestEnemies' için kaç düşmana vurulur (varsayılan 2)
+  allyHeal?: number; // verilen hasarın bu oranı kadar canı en az olan müttefik iyileşir (0.5 = yarısı)
   shield?: number; // hedeflere saldırı gücünün bu katı kadar kalkan verir
 }
 
@@ -92,6 +94,7 @@ export interface ActionResult {
   selfApplied: StatusType[]; // kullanıcıya uygulanan etkiler
   selfHeal: number; // can çalma ile kullanıcıya dönen can
   selfShield: number; // öldürme kalkanı ile kullanıcıya verilen kalkan
+  allyHeal: { targetId: string; amount: number } | null; // can aktarılan müttefik
 }
 
 // Bir birimin sırası başlarken olanlar

@@ -619,7 +619,15 @@ export class BattleScene extends Phaser.Scene {
       this.floatText(av, `+${result.selfShield} Kalkan`, '#7ab8ff', 26, result.selfHeal > 0 ? 62 : 30);
       av.visual.glow(0x6bb6ff);
     }
-
+    // Can aktarma: iyileşen müttefik
+    if (result.allyHeal && result.allyHeal.amount > 0) {
+      const ally = this.views.get(result.allyHeal.targetId);
+      if (ally) {
+        sfx('heal');
+        this.floatText(ally, `+${result.allyHeal.amount}`, '#57cc99');
+        ally.visual.glow(0x7dffb0);
+      }
+    }
     // Tüm can çubuklarını ve durum yazılarını güncelle
     this.views.forEach((v) => this.refreshView(v));
   }

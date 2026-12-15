@@ -4,7 +4,7 @@
     "name": "Goblin Ormanı",
     "description": "Başlangıç haritası: 30 bölüm boyunca goblinler, kurtlar ve orklar",
     "background": "forest",
-    "stageCount": 30,
+    "stageCount": 50,
     "stages": [
       {
         "from": 1,
@@ -158,7 +158,7 @@
       },
       {
         "from": 30,
-        "to": 30,
+        "to": 50,
         "waves": [
           [
             "orc",
@@ -177,6 +177,7 @@
           ]
         ]
       }
+      
     ],
     "exp": {
       "base": 40,

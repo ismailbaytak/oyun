@@ -90,9 +90,16 @@ export class Battle {
 
   validTargets(actor: Unit, skill: SkillDef): Unit[] {
     const enemyTeam: Team = actor.team === 'player' ? 'enemy' : 'player';
-    const team =
-      skill.target === 'enemy' || skill.target === 'allEnemies' ? enemyTeam : actor.team;
-    return this.units.filter((u) => u.team === team && u.hp > 0);
+    const hitsEnemies =
+      skill.target === 'enemy' || skill.target === 'allEnemies' || skill.target === 'lowestEnemies';
+    const team = hitsEnemies ? enemyTeam : actor.team;
+    const alive = this.units.filter((u) => u.team === team && u.hp > 0);
+
+    // Canı en düşük N düşman (hedef seçilmez, otomatik belirlenir)
+    if (skill.target === 'lowestEnemies') {
+      return [...alive].sort((a, b) => a.hp - b.hp).slice(0, skill.targetCount ?? 2);
+    }
+    return alive;
   }
 
   useSkill(skillId: string, targetId?: string): ActionResult {
@@ -113,6 +120,23 @@ export class Battle {
     let selfHeal = 0;
     // Öldürme kalkanı: öldürülen hedeflere verilen hasarın bir kısmı kalkan olur
     let selfShield = 0;
+    // Can aktarma: verilen hasarın bir kısmı, canı en az olan yaralı müttefike iyileşme olur
+    let allyHeal: ActionResult['allyHeal'] = null;
+    if (skill.allyHeal) {
+      const dealt = hits.reduce(
+        (sum, h) => sum + (h.kind === 'damage' && !h.missed ? h.amount : 0),
+        0,
+      );
+      const wounded = this.units.filter(
+        (u) => u.team === actor.team && u.hp > 0 && u.hp < u.maxHp,
+      );
+      if (dealt > 0 && wounded.length > 0) {
+        const ally = wounded.reduce((a, b) => (a.hp <= b.hp ? a : b));
+        const before = ally.hp;
+        ally.hp = Math.min(ally.maxHp, ally.hp + Math.max(1, Math.round(dealt * skill.allyHeal)));
+        allyHeal = { targetId: ally.id, amount: ally.hp - before };
+      }
+    }
     if (skill.killShield) {
       const killedDamage = hits
         .filter((h) => h.kind === 'damage' && !h.missed && h.targetDied)
@@ -168,7 +192,7 @@ export class Battle {
       }
     }
 
-        return { actorId: actor.id, skill, hits, selfApplied, selfHeal, selfShield };
+        return { actorId: actor.id, skill, hits, selfApplied, selfHeal, selfShield, allyHeal };
   }
 
   // Sıra bitişi: bekleme sürelerini ve durum sürelerini bir azaltır, sırayı ilerletir
