@@ -3,6 +3,7 @@ import { sfx, statusSfx } from '../audio';
 import { Battle } from '../battle/Battle';
 import { chooseAiAction, chooseAutoAction } from '../battle/ai';
 import { STATUS_LABELS } from '../battle/status';
+import { applyMastery, rollBookDrops } from '../mastery';
 import { battleStartData, pickerScene } from '../battle/target';
 import {
   createUnit,
@@ -141,6 +142,7 @@ export class BattleScene extends Phaser.Scene {
     const playerUnits = this.teamIds.map((id, i) => {
       const level = getLevelState(save, id).level;
       const unit = createUnit(id, `p${i + 1}`, 'player', getLoadoutBonus(id), level, getStars(save, id));
+      applyMastery(unit, id, save);
       const carried = this.carryHp[unit.id];
       if (carried !== undefined) unit.hp = carried;
       return unit;
@@ -445,6 +447,8 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
+
+
     // Aynı yeteneğe tekrar tıklamak seçimi iptal eder
     if (this.pendingSkill?.id === skill.id) {
       this.pendingSkill = null;
@@ -710,6 +714,7 @@ export class BattleScene extends Phaser.Scene {
       this.showDungeonResult(playerWon);
       return;
     }
+    
 
     this.orderText.setText('');
     const map = getMap(this.mapId) ?? getMaps()[0];
@@ -717,6 +722,7 @@ export class BattleScene extends Phaser.Scene {
     const hasNext = this.stage < getStageCount(map);
     const target = this.currentTarget();
     const picker = pickerScene(target);
+    
 
     const addButtons = (withNext: boolean) => {
       const items: [string, () => void][] = [];
@@ -769,6 +775,7 @@ export class BattleScene extends Phaser.Scene {
       rollExpFruits(map, this.stage, bonus),
       rollItemDrops(map, this.stage),
       rollUpgradeDrops(map, this.stage),
+      rollBookDrops(map, this.stage),
     ]) {
       for (const [id, n] of Object.entries(part)) drops[id] = (drops[id] ?? 0) + n;
     }

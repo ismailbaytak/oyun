@@ -13,6 +13,8 @@ import { COLORS, FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import type { UiButton } from '../ui/button';
 import { addPanel } from '../ui/panel';
+import { MASTERY_NAMES } from '../books';
+import { checkMapLevel, getMastery } from '../mastery';
 import type { BattleTarget, CharacterDef } from '../battle/types';
 
 const TEAM_SIZE = 3;
@@ -60,8 +62,16 @@ export class SelectScene extends Phaser.Scene {
       .filter((id) => unlockedIds.includes(id) && !this.busyIds.includes(id))
       .slice(0, TEAM_SIZE);
 
+    const targetMap =
+      this.target?.kind === 'map'
+        ? getMap(this.target.mapId)
+        : this.afk
+          ? getMap(this.afk.mapId)
+          : undefined;
     this.minLevel =
-      this.target?.kind === 'dungeon' ? (getDungeon(this.target.dungeonId)?.minLevel ?? 0) : 0;
+      this.target?.kind === 'dungeon'
+        ? (getDungeon(this.target.dungeonId)?.minLevel ?? 0)
+        : (targetMap?.minLevel ?? 0);
   }
 
   create() {
@@ -150,7 +160,9 @@ export class SelectScene extends Phaser.Scene {
     }
     if (target?.kind === 'map') {
       const map = getMap(target.mapId);
-      return map ? `${map.name} - Bölüm ${target.stage}` : '';
+      return map
+        ? `${map.name} - Bölüm ${target.stage}${map.minLevel ? ` (giriş: takımdaki herkes Sv ${map.minLevel}+)` : ''}`
+        : '';
     }
     return '';
   }
@@ -266,11 +278,20 @@ export class SelectScene extends Phaser.Scene {
   }
 
   // Zindan girişinin sebebini döndürür (takım doluysa); uygunsa boş metin
+  // Giriş şartının sebebini döndürür (takım doluysa); uygunsa boş metin
   private entryReason(): string {
-    if (this.target?.kind !== 'dungeon' || this.team.length < TEAM_SIZE) return '';
-    const dungeon = getDungeon(this.target.dungeonId);
-    if (!dungeon) return '';
-    return checkEntry(dungeon, this.team, this.saveData).reason;
+    if (this.team.length < TEAM_SIZE) return '';
+    if (this.target?.kind === 'dungeon') {
+      const dungeon = getDungeon(this.target.dungeonId);
+      return dungeon ? checkEntry(dungeon, this.team, this.saveData).reason : '';
+    }
+    const map =
+      this.target?.kind === 'map'
+        ? getMap(this.target.mapId)
+        : this.afk
+          ? getMap(this.afk.mapId)
+          : undefined;
+    return map ? checkMapLevel(map, this.team, this.saveData).reason : '';
   }
 
   // Başlamayı engelleyen sebep: boşta yeterli kahraman yok ya da zindan şartı
@@ -328,7 +349,9 @@ export class SelectScene extends Phaser.Scene {
       const s = getSkill(id);
       if (!s) return;
       const cd = s.cooldown > 0 ? ` (Bekleme ${s.cooldown})` : '';
-      lines.push(`• ${s.name}: ${s.description}${cd}`);
+      const stage = getMastery(this.saveData, def.id, id).stage;
+      const tag = stage > 0 ? ` [${MASTERY_NAMES[stage]}]` : '';
+      lines.push(`• ${s.name}${tag}: ${s.description}${cd}`);
     });
     this.detail.setText(lines);
   }

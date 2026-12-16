@@ -36,7 +36,7 @@
   },
   {
     "id": "arrow",
-    "name": "Ok Atışı",
+    "name": "Vuruş",
     "effect": "damage",
     "target": "enemy",
     "power": 1.1,
@@ -71,7 +71,7 @@
   },
   {
     "id": "arcane-bolt",
-    "name": "Büyü Oku",
+    "name": "Vuruş",
     "effect": "damage",
     "target": "enemy",
     "power": 1.0,
@@ -235,5 +235,30 @@
     "power": 0.9,
     "cooldown": 3,
     "description": "Canı en düşük 2 düşmana saldırır"
+  },
+  {
+    "id": "ink-splash",
+    "name": "Mürekkep Fışkırtması",
+    "effect": "damage",
+    "target": "enemy",
+    "power": 0.9,
+    "cooldown": 2,
+    "description": "Hedefi zehirleyen mürekkep fışkırtır",
+    "effects": [
+      {
+        "type": "poison",
+        "turns": 3,
+        "value": 0.06
+      }
+    ]
+  },
+  {
+    "id": "page-storm",
+    "name": "Sayfa Fırtınası",
+    "effect": "damage",
+    "target": "allEnemies",
+    "power": 0.6,
+    "cooldown": 3,
+    "description": "Tüm düşmanlara keskin sayfalar savurur"
   }
 ]

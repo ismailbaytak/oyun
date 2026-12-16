@@ -5,7 +5,11 @@
     "color": "#4cc9f0",
     "playable": true,
     "starter": true,
-    "sprite": { "file": "savasci.png", "scale": 1, "pixelArt": false },
+    "sprite": {
+      "file": "savasci.png",
+      "scale": 1,
+      "pixelArt": false
+    },
     "class": "warrior",
     "maxHp": 120,
     "atk": 20,
@@ -24,7 +28,11 @@
     "color": "#90be6d",
     "playable": true,
     "starter": true,
-    "sprite": { "file": "okcu.png", "scale": 1, "pixelArt": false },
+    "sprite": {
+      "file": "okcu.png",
+      "scale": 1,
+      "pixelArt": false
+    },
     "class": "archer",
     "maxHp": 80,
     "atk": 24,
@@ -266,6 +274,84 @@
       "strike",
       "night-leech",
       "night-hunt"
+    ]
+  },
+  {
+    "id": "ink-slime",
+    "name": "Mürekkep Balçığı",
+    "color": "#3a3f8f",
+    "size": 0.9,
+    "look": {
+      "head": "none",
+      "hold": "none",
+      "skin": "#4c52b8"
+    },
+    "maxHp": 95,
+    "atk": 17,
+    "def": 4,
+    "spd": 8,
+    "skills": [
+      "strike",
+      "ink-splash"
+    ]
+  },
+  {
+    "id": "page-wisp",
+    "name": "Sayfa Ruhu",
+    "color": "#e8e1c9",
+    "size": 0.85,
+    "look": {
+      "head": "hood",
+      "hold": "none",
+      "skin": "#f2ecd6"
+    },
+    "maxHp": 62,
+    "atk": 22,
+    "def": 3,
+    "spd": 15,
+    "skills": [
+      "strike",
+      "page-storm"
+    ]
+  },
+  {
+    "id": "scroll-guardian",
+    "name": "Parşömen Bekçisi",
+    "color": "#b08d57",
+    "look": {
+      "head": "helm",
+      "hold": "shield",
+      "skin": "#c9a66b"
+    },
+    "maxHp": 120,
+    "atk": 16,
+    "def": 12,
+    "spd": 6,
+    "skills": [
+      "strike",
+      "heavy-blow",
+      "stone-skin"
+    ]
+  },
+  {
+    "id": "archivist",
+    "name": "Mithras Arşivcisi",
+    "color": "#7b5cd6",
+    "size": 1.2,
+    "look": {
+      "head": "hat",
+      "hold": "staff",
+      "skin": "#c9b8f5"
+    },
+    "maxHp": 460,
+    "atk": 25,
+    "def": 10,
+    "spd": 9,
+    "skills": [
+      "strike",
+      "ink-splash",
+      "page-storm",
+      "stone-skin"
     ]
   }
 ]

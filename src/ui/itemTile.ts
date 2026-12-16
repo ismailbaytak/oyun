@@ -264,6 +264,26 @@ function drawStackIcon(
     return;
   }
 
+    if (item.type === 'book') {
+    // Yetenek kitabı: karakterin renginde kapak, altın köşeler ve rün elması
+    const color = characterColor ?? tint;
+    g.fillStyle(0x0b0c1e, 1);
+    g.fillRoundedRect(-18, -23, 36, 46, 5);
+    g.fillStyle(color, 1);
+    g.fillRoundedRect(-16, -21, 32, 42, 4);
+    g.fillStyle(0x000000, 0.28);
+    g.fillRect(-16, -21, 6, 42);
+    g.fillStyle(0xffffff, 0.22);
+    g.fillRect(-10, -21, 3, 42);
+    g.fillStyle(0xf2b950, 1);
+    g.fillRect(-16, -21, 32, 3);
+    g.fillRect(-16, 18, 32, 3);
+    g.fillStyle(0xf4efe6, 1);
+    g.fillRect(14, -17, 2, 34);
+    drawDiamond(g, 3, 0, 9, 0xf2b950);
+    return;
+  }
+
   const color = MATERIAL_COLORS[item.id] ?? tint;
   switch (item.id) {
     case 'iron-ore':

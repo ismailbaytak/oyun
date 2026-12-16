@@ -177,7 +177,6 @@
           ]
         ]
       }
-      
     ],
     "exp": {
       "base": 40,
@@ -543,6 +542,122 @@
         "chance": 0.05,
         "perStage": 0.004
       }
+    },
+    "drops": []
+  },
+  {
+    "id": "mithras-library",
+    "name": "Mithras Kütüphanesi",
+    "description": "Kayıp bir büyücünün kütüphanesi (giriş: takımdaki herkes Sv 30+): yetenek kitapları burada düşer",
+    "background": "fortress",
+    "minLevel": 30,
+    "enemyLevelOffset": 29,
+    "stageCount": 40,
+    "stages": [
+      {
+        "from": 1,
+        "to": 9,
+        "waves": [
+          [
+            "ink-slime",
+            "page-wisp"
+          ],
+          [
+            "ink-slime",
+            "scroll-guardian",
+            "page-wisp"
+          ]
+        ]
+      },
+      {
+        "from": 10,
+        "to": 19,
+        "waves": [
+          [
+            "page-wisp",
+            "ink-slime",
+            "page-wisp"
+          ],
+          [
+            "scroll-guardian",
+            "ink-slime",
+            "scroll-guardian"
+          ],
+          [
+            "page-wisp",
+            "scroll-guardian",
+            "ink-slime"
+          ]
+        ]
+      },
+      {
+        "from": 20,
+        "to": 29,
+        "waves": [
+          [
+            "scroll-guardian",
+            "page-wisp",
+            "scroll-guardian"
+          ],
+          [
+            "ink-slime",
+            "ink-slime",
+            "page-wisp"
+          ],
+          [
+            "scroll-guardian",
+            "scroll-guardian",
+            "ink-slime"
+          ]
+        ]
+      },
+      {
+        "from": 30,
+        "to": 39,
+        "waves": [
+          [
+            "page-wisp",
+            "scroll-guardian",
+            "page-wisp"
+          ],
+          [
+            "scroll-guardian",
+            "ink-slime",
+            "scroll-guardian"
+          ],
+          [
+            "scroll-guardian",
+            "archivist",
+            "page-wisp"
+          ]
+        ]
+      },
+      {
+        "from": 40,
+        "to": 40,
+        "waves": [
+          [
+            "scroll-guardian",
+            "ink-slime",
+            "scroll-guardian"
+          ],
+          [
+            "page-wisp",
+            "scroll-guardian",
+            "page-wisp"
+          ],
+          [
+            "archivist"
+          ]
+        ]
+      }
+    ],
+    "bookDrops": {
+      "rolls": 4,
+      "baseChance": 0.2,
+      "perStage": 0.015,
+      "maxChance": 0.8,
+      "ownedOnly": true
     },
     "drops": []
   }

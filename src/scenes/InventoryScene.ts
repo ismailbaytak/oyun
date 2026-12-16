@@ -41,17 +41,19 @@ const BASE_HINT = 'Bir eşyaya tıkla: detayları sağda görünür';
 const fmt = (n: number) => n.toLocaleString('tr-TR');
 
 const TABS: { key: Filter; label: string; x: number }[] = [
-  { key: 'all', label: 'Tümü', x: 110 },
-  { key: 'equipment', label: 'Ekipman', x: 270 },
-  { key: 'fruit', label: 'Meyve', x: 430 },
-  { key: 'shard', label: 'Parça', x: 590 },
-  { key: 'material', label: 'Malzeme', x: 750 },
+  { key: 'all', label: 'Tümü', x: 95 },
+  { key: 'equipment', label: 'Ekipman', x: 225 },
+  { key: 'fruit', label: 'Meyve', x: 355 },
+  { key: 'shard', label: 'Parça', x: 485 },
+  { key: 'book', label: 'Kitap', x: 615 },
+  { key: 'material', label: 'Malzeme', x: 745 },
 ];
 
 function typeLabel(item: ItemDef): string {
   if (item.type === 'equipment') return SLOT_LABELS[item.slot ?? ''] ?? 'Ekipman';
   if (item.type === 'fruit') return 'Tecrübe Meyvesi';
   if (item.type === 'shard') return 'Karakter Parçası';
+  if (item.type === 'book') return 'Yetenek Kitabı';
   return 'Malzeme';
 }
 
@@ -100,7 +102,7 @@ function buildStacks(save: SaveData): Stack[] {
       (b.inst?.level ?? 0) - (a.inst?.level ?? 0),
   );
 
-  const typeRank: Record<string, number> = { fruit: 0, shard: 1, material: 2 };
+  const typeRank: Record<string, number> = { fruit: 0, shard: 1, book: 2, material: 3 };
   others.sort((a, b) => (typeRank[a.item.type] ?? 9) - (typeRank[b.item.type] ?? 9));
 
   return [...equipment, ...others];

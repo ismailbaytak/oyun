@@ -104,7 +104,7 @@ export interface TurnStart {
   died: boolean; // zehirden öldü mü
   stunned: boolean; // sersemlemiş, sırasını kaybediyor
 }
-export type ItemType = 'equipment' | 'material' | 'fruit' | 'shard';
+export type ItemType = 'equipment' | 'material' | 'fruit' | 'shard' | 'book';
 export type EquipSlot = 'weapon' | 'armor' | 'accessory';
 export type Rarity = 'common' | 'rare' | 'epic';
 
@@ -121,6 +121,7 @@ export interface ItemDef {
   variant?: string; // ekipman çeşidi: 'warrior' | 'mage' | 'archer' | 'all' (ortak)
   classId?: CharacterClass; // varsa sadece bu sınıf takabilir
   characterId?: string;
+  skillId?: string;
 }
 
 export interface DropDef {
@@ -173,6 +174,14 @@ export interface MapDef {
   enemyLevelOffset?: number; // düşman seviyesi = bölüm numarası + offset
   shards?: ShardDropConfig; // karakter parçası düşme ayarı
   drops: DropDef[]; // her bölüm sonunda ayrıca çalışan sabit düşme tablosu
+    minLevel?: number; // takımdaki herkesin en az seviyesi
+  bookDrops?: {
+    rolls: number; // bölüm sonunda atılan zar sayısı
+    baseChance: number; // 1. bölümde her zarın şansı
+    perStage: number; // bölüm başına şans artışı
+    maxChance: number;
+    ownedOnly?: boolean; // sadece sahip olunan kahramanların kitapları
+  };
 }
 export type StatBonus = Partial<Record<'maxHp' | 'atk' | 'def' | 'spd', number>>;
 

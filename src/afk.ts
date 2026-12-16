@@ -10,6 +10,7 @@ import {
 } from './data';
 import { autoSellDrops } from './equipment';
 import { addGold, addItems, getStageProgress, loadSave, writeSave } from './save';
+import { bookDropChance, rollBookDrops } from './mastery';
 import type { SaveData } from './save';
 import type { MapDef } from './battle/types';
 
@@ -88,6 +89,7 @@ export interface AfkEstimate {
   gold: number;
   items: number;
   materials: number;
+  books: number;
 }
 
 // Arayüzde gösterilen beklenen ödül (tahmini)
@@ -104,6 +106,7 @@ export function estimateAfk(map: MapDef, stage: number, minutes: number): AfkEst
     materials: up
       ? Math.round(k * 3 * up.chance * ((up.min + up.max) / 2 + Math.floor(stage * up.perStage)))
       : 0,
+    books: map.bookDrops ? Math.round(k * map.bookDrops.rolls * bookDropChance(map, stage)) : 0,
   };
 }
 
@@ -123,6 +126,7 @@ export function rollAfkRewards(
       rollExpFruits(map, stage, cfg.efficiency, rng),
       rollItemDrops(map, stage, rng, cfg.efficiency),
       rollUpgradeDrops(map, stage, rng, cfg.efficiency),
+            rollBookDrops(map, stage, rng, cfg.efficiency),
     ];
     for (const part of parts) {
       for (const [id, n] of Object.entries(part)) drops[id] = (drops[id] ?? 0) + n;

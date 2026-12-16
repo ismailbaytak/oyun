@@ -2,6 +2,7 @@ import skillsJson from './skills.json';
 import charactersJson from './characters.json';
 import itemsJson from './items.json';
 import mapsJson from './maps.json';
+import { bookId } from '../books';
 import { shardId } from '../shards';
 import { statsAtLevel } from '../leveling';
 
@@ -23,8 +24,29 @@ const shardItems: ItemDef[] = characters
       description: 'Karakteri açmak ve yıldız seviyesini yükseltmek için kullanılır',
     }),
   );
-
-const items = [...(itemsJson as unknown as ItemDef[]), ...generateGearItems(), ...shardItems];
+// Her oynanabilir karakterin 1. yetenek dışındaki her yeteneği için bir kitap
+const bookItems: ItemDef[] = characters
+  .filter((c) => c.playable)
+  .flatMap((c) =>
+    c.skills.slice(1).map((skillId): ItemDef => {
+      const skillName = skills.find((s) => s.id === skillId)?.name ?? skillId;
+      return {
+        id: bookId(c.id, skillId),
+        name: `${c.name}: ${skillName} Kitabı`,
+        type: 'book',
+        rarity: 'epic',
+        characterId: c.id,
+        skillId,
+        description: `${c.name} kahramanının ${skillName} yeteneğini geliştirir`,
+      };
+    }),
+  );
+const items = [
+  ...(itemsJson as unknown as ItemDef[]),
+  ...generateGearItems(),
+  ...shardItems,
+  ...bookItems,
+];
 const maps = mapsJson as unknown as MapDef[];
 
 export const toColorNumber = (hex: string): number => parseInt(hex.replace('#', ''), 16);

@@ -145,6 +145,7 @@ export class AfkSetupScene extends Phaser.Scene {
       if (est.gold > 0) lines.push(`~${fmt(est.gold)} altın`);
       if (est.items > 0) lines.push(`~${est.items.toLocaleString('tr-TR')} eşya`);
       if (est.materials > 0) lines.push(`~${fmt(est.materials)} parçacık`);
+      if (est.books > 0) lines.push(`~${fmt(est.books)} kitap`);
       if (lines.length === 0) lines.push('-');
 
       this.track(

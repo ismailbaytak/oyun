@@ -15,6 +15,7 @@ import { drawLock, drawStars } from '../ui/icons';
 import { drawEmptySlot, drawItemTile } from '../ui/itemTile';
 import { addPanel, addTitle } from '../ui/panel';
 import { getBusyCharacterIds } from '../afk';
+import { hasFinishedReading } from '../mastery';
 const COLS = 6;
 const CARD_W = 190;
 const CARD_H = 84;
@@ -276,7 +277,7 @@ export class HeroesScene extends Phaser.Scene {
     // Sağ: sayfalara yönlendiren düğmeler
     this.track(
       this.add
-        .text(1040, 436, 'İŞLEMLER', {
+        .text(1040, 430, 'İŞLEMLER', {
           fontFamily: FONT_TITLE,
           fontStyle: '700',
           fontSize: '15px',
@@ -300,7 +301,7 @@ export class HeroesScene extends Phaser.Scene {
           }
           this.scene.start(key, { charId: def.id });
         },
-        20,
+        18,
         300,
       );
       button.setAlpha(enabled ? 1 : 0.4);
@@ -314,8 +315,9 @@ export class HeroesScene extends Phaser.Scene {
       }
     };
 
-    nav(unlocked ? 'Yıldız Sayfası' : 'Kilidi Aç (Yıldız Sayfası)', 470, true, starReady, 'Stars');
-    nav('Ekipman Sayfası', 536, unlocked, false, 'Character');
-    nav('Seviye Sayfası', 602, unlocked, hasFruit && !maxed, 'Level');
+    nav(unlocked ? 'Yıldız Sayfası' : 'Kilidi Aç (Yıldız Sayfası)', 466, true, starReady, 'Stars');
+    nav('Ekipman Sayfası', 516, unlocked, false, 'Character');
+    nav('Seviye Sayfası', 566, unlocked, hasFruit && !maxed, 'Level');
+    nav('Yetenek Sayfası', 616, unlocked, hasFinishedReading(save), 'Skills');
   }
 }

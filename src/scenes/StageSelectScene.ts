@@ -4,6 +4,7 @@ import { getCharacter, getItemDropInfo, getMap, getStageCount, getStageWaves } f
 import { FIRST_CLEAR_BONUS } from '../leveling';
 import { getLevelState } from '../progression';
 import { getStageProgress, loadSave } from '../save';
+import { bookDropChance } from '../mastery';
 import { COLORS, FONT_TITLE, TEXT } from '../theme';
 import { createButton } from '../ui/button';
 import { drawCheck, drawDiamond, drawLock } from '../ui/icons';
@@ -213,6 +214,11 @@ export class StageSelectScene extends Phaser.Scene {
       const each =
         Math.round(up.chance * ((up.min + up.max) / 2 + Math.floor(n * up.perStage)) * 10) / 10;
       parts.push(`her tür için ~${each} parçacık`);
+    }
+        if (map.bookDrops) {
+      parts.push(
+        `kitap şansı %${Math.round(bookDropChance(map, n) * 100)} (${map.bookDrops.rolls} zar)`,
+      );
     }
     if (map.shards) {
       const names = map.shards.pool

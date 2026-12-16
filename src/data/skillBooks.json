@@ -1,0 +1,8 @@
+{
+  "readMinutes": 60,
+  "maxConcurrent": 3,
+  "stages": [
+    { "name": "Master", "booksNeeded": 10, "successChance": 0.8, "effectMultiplier": 1.15 },
+    { "name": "Süper Master", "booksNeeded": 30, "successChance": 0.6, "effectMultiplier": 1.35 }
+  ]
+}

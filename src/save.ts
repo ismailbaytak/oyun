@@ -1,5 +1,6 @@
 import { MAX_CHAR_LEVEL } from './leveling';
 import { MAX_STARS } from './shards';
+import { MAX_MASTERY } from './books';
 import { getCharacter, getItem, getStarterIds } from './data';
 import type { EquipSlot } from './battle/types';
 
@@ -57,11 +58,24 @@ export interface AfkSession {
   minutes: number;
   team: string[]; // süre bitene kadar kullanılamayan kahramanlar
 }
+export interface SkillMasteryState {
+  stage: number; // 0 normal, 1 Master, 2 Süper Master
+  read: number; // sıradaki ustalık için başarılı okunan kitap
+}
+
+export interface BookReading {
+  charId: string;
+  skillId: string;
+  startedAt: number;
+  endsAt: number;
+}
 export interface SaveData {
   inventory: Record<string, number>; // malzemeler ve meyveler
   gold: number;
   unlocked: string[]; // açık karakterlerin kimlikleri
   stars: Record<string, number>;
+    skillMastery: Record<string, Record<string, SkillMasteryState>>; // kahraman -> yetenek -> ustalık
+  readings: BookReading[]; // devam eden kitap okumaları
   dungeons: Record<string, DungeonState>;
    afk: AfkSession | null;
   equipment: EquipInstance[]; // sahip olunan ekipman parçaları
@@ -79,6 +93,8 @@ const empty = (): SaveData => ({
   gold: 0,
   unlocked: getStarterIds(),
   stars: {},
+    skillMastery: {},
+  readings: [],
   dungeons: {},
   afk: null,
   equipment: [],
@@ -284,6 +300,33 @@ export function parseSave(text: string): SaveData | null {
       ) {
         save.stars[id] = n;
       }
+    }
+  }
+    const skillMastery: SaveData['skillMastery'] = {};
+  if (isRecord(payload.skillMastery)) {
+    for (const [charId, bySkill] of Object.entries(payload.skillMastery)) {
+      if (!isRecord(bySkill)) continue;
+      for (const [skillId, raw] of Object.entries(bySkill)) {
+        if (!isRecord(raw)) continue;
+        const stage = Number(raw.stage);
+        const read = Number(raw.read);
+        if (!Number.isFinite(stage) || !Number.isFinite(read)) continue;
+        (skillMastery[charId] ??= {})[skillId] = {
+          stage: Math.min(MAX_MASTERY, Math.max(0, Math.floor(stage))),
+          read: Math.max(0, Math.floor(read)),
+        };
+      }
+    }
+  }
+
+  const readings: SaveData['readings'] = [];
+  if (Array.isArray(payload.readings)) {
+    for (const raw of payload.readings) {
+      if (!isRecord(raw) || typeof raw.charId !== 'string' || typeof raw.skillId !== 'string') continue;
+      const startedAt = Number(raw.startedAt);
+      const endsAt = Number(raw.endsAt);
+      if (!Number.isFinite(startedAt) || !Number.isFinite(endsAt)) continue;
+      readings.push({ charId: raw.charId, skillId: raw.skillId, startedAt, endsAt });
     }
   }
   const dungeons = payload.dungeons;
