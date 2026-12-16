@@ -15,9 +15,7 @@ import { bgKey } from '../gfx/backgrounds';
 import { getStageProgress } from '../save';
 
 import {
-  COLORS,
   FONT_TITLE,
-  TEXT,
 } from '../theme';
 
 import { createButton } from '../ui/button';
@@ -40,7 +38,7 @@ const GOLD_DARK = 0x8f682d;
 
 const BG = 0x100f1b;
 const PANEL = 0x201d30;
-const PANEL_LIGHT = 0x2b263d;
+//const PANEL_LIGHT = 0x2b263d;
 
 const LOCKED_TEXT = '#77738d';
 
