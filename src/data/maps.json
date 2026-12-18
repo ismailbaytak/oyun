@@ -189,10 +189,8 @@
     "name": "Taş Mağara",
     "description": "Kristallerle dolu eski bir mağara: ekipman ve altın burada bulunur",
     "background": "cave",
-    "unlock": {
-      "mapId": "goblin-forest",
-      "stage": 5
-    },
+     "unlock": { "mapId": "goblin-forest", "stage": 10 },
+    "enemyLevelOffset": 11,
     "stageCount": 50,
     "stages": [
       {
@@ -550,6 +548,10 @@
     "name": "Mithras Kütüphanesi",
     "description": "Kayıp bir büyücünün kütüphanesi (giriş: takımdaki herkes Sv 30+): yetenek kitapları burada düşer",
     "background": "fortress",
+        "unlock": {
+      "mapId": "ancient-forge",
+      "stage": 10
+    },
     "minLevel": 30,
     "enemyLevelOffset": 29,
     "stageCount": 40,
