@@ -632,7 +632,7 @@ export class MapSelectScene extends Phaser.Scene {
       676,
       'Geri',
       () => {
-        this.scene.start('ModeSelect');
+        this.scene.start('Menu')
       },
       20,
     );

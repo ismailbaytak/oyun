@@ -47,6 +47,8 @@ export class PreloadScene extends Phaser.Scene {
                 this.load.image(key, s.file);
             }
         });
+        this.load.setPath(`${import.meta.env.BASE_URL}assets/`);
+        this.load.image('menu-map', 'menu-map.png');
     }
 
     create() {

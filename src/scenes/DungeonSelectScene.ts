@@ -29,7 +29,7 @@ export class DungeonSelectScene extends Phaser.Scene {
     this.message = this.add
       .text(640, 640, '', { fontSize: '18px', color: TEXT.bad })
       .setOrigin(0.5);
-    createButton(this, 120, 676, 'Geri', () => this.scene.start('ModeSelect'), 20);
+    createButton(this, 120, 676, 'Geri', () => this.scene.start('Menu'), 20);
 
     // Soğuma sayaçları her saniye güncellenir
     this.time.addEvent({

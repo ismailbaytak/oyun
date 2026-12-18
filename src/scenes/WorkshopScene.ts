@@ -65,6 +65,7 @@ export class WorkshopScene extends Phaser.Scene {
   private initialUid: string | null = null;
   private returnCharId: string | undefined;
   private fromInventory = false;
+  private fromMenu = false;
   private message = '';
   private pending: Pending | null = null;
   private smithPieces = 0;
@@ -81,6 +82,7 @@ export class WorkshopScene extends Phaser.Scene {
     this.initialUid = data?.uid ?? null;
     this.returnCharId = data?.charId;
     this.fromInventory = data?.from === 'inventory';
+    this.fromMenu = data?.from === 'menu';
   }
 
   create() {
@@ -104,10 +106,11 @@ export class WorkshopScene extends Phaser.Scene {
       676,
       'Geri',
       () =>
-        this.fromInventory
-          ? this.scene.start('Inventory')
-          : this.scene.start('Character', { charId: this.returnCharId }),
-      20,
+        this.fromMenu
+          ? this.scene.start('Menu')
+          : this.fromInventory
+            ? this.scene.start('Inventory')
+            : this.scene.start('Character', { charId: this.returnCharId }),
     );
 
     // Başka ekrandan bir eşyayla gelindiyse onun sayfasını aç
