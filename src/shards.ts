@@ -1,4 +1,5 @@
 import shardsJson from './data/shards.json';
+import type { SaveData } from './save';
 
 interface ShardConfig {
   maxStars: number;
@@ -27,4 +28,8 @@ export function starMultiplier(stars: number): number {
 export function starCost(stars: number): number | null {
   if (stars >= cfg.maxStars) return null;
   return cfg.starCosts[stars - cfg.startStars] ?? cfg.starCosts[cfg.starCosts.length - 1];
+}
+// Karakterin mevcut yıldız seviyesini getirir
+export function getStars(save: SaveData, characterId: string): number {
+  return save.stars[characterId] ?? cfg.startStars;
 }

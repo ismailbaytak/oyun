@@ -1,0 +1,25 @@
+{
+  "slots": 6,
+  "refreshHours": 4,
+  "guaranteeEachCategory": true,
+  "categories": [
+    { "id": "gear", "weight": 3 },
+    { "id": "shard", "weight": 3 },
+    { "id": "fruit", "weight": 3 },
+    { "id": "upgrade", "weight": 2 }
+  ],
+  "gear": { "priceMultiplier": 8, "levelCapBonus": 10, "minCap": 10 },
+  "shard": { "pricePerShard": 800, "count": [1, 3] },
+  "fruits": [
+    { "itemId": "exp-fruit-small", "weight": 6, "unitPrice": 60, "count": [5, 10] },
+    { "itemId": "exp-fruit-medium", "weight": 4, "unitPrice": 280, "count": [3, 6] },
+    { "itemId": "exp-fruit-large", "weight": 2, "unitPrice": 1300, "count": [1, 3] },
+    { "itemId": "exp-fruit-huge", "weight": 0.6, "unitPrice": 6000, "count": [1, 1] }
+  ],
+  "upgrades": [
+    { "itemId": "upgrade-weapon", "weight": 3, "unitPrice": 350, "count": [2, 5] },
+    { "itemId": "upgrade-armor", "weight": 3, "unitPrice": 350, "count": [2, 5] },
+    { "itemId": "upgrade-accessory", "weight": 3, "unitPrice": 350, "count": [2, 5] },
+    { "itemId": "smith-part", "weight": 0.6, "unitPrice": 3000, "count": [1, 1] }
+  ]
+}

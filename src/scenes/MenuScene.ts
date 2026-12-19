@@ -3,6 +3,7 @@ import { formatRemaining } from '../afk';
 import { sfx } from '../audio';
 import { bgKey } from '../gfx/backgrounds';
 import { hasFinishedReading } from '../mastery';
+import { hasNewStock } from '../shop';
 import { loadSave } from '../save';
 import { COLORS, FONT_TITLE, GAME_TAGLINE, GAME_TITLE, TEXT } from '../theme';
 
@@ -81,7 +82,7 @@ export class MenuScene extends Phaser.Scene {
       {
         label: 'Kahramanlar Salonu',
         hint: () => 'Kahramanlar, yıldız, seviye, ekipman ve yetenekler',
-        x: 640, y: 300, w: 100, h: 100, lx: 640, ly: 434,
+        x: 640, y: 300, w: 240, h: 210, lx: 640, ly: 434,
         badge: () => hasFinishedReading(loadSave()),
         go: () => this.scene.start('Heroes'),
       },
@@ -100,6 +101,13 @@ export class MenuScene extends Phaser.Scene {
           return !!session && session.endsAt <= Date.now();
         },
         go: () => this.scene.start('Afk'),
+      },
+      {
+        label: 'Dükkan',
+        hint: () => '4 saatte bir yenilenen ürünler: ekipman, parça, meyve ve + basma',
+        x: 650, y: 524, w: 160, h: 100, lx: 650, ly: 594,
+        badge: () => hasNewStock(loadSave()),
+        go: () => this.scene.start('Shop'),
       },
     ];
     places.forEach((p) => this.addPlace(p));
@@ -205,7 +213,7 @@ export class MenuScene extends Phaser.Scene {
     }
 
     // Üzerine gelince parlayan alan
- 
+
     const marker: Marker = {
       badge,
       isReady: p.badge,
@@ -218,14 +226,14 @@ export class MenuScene extends Phaser.Scene {
     hit.setInteractive({ useHandCursor: true });
     hit.on('pointerover', () => {
       paint(true);
- 
+
       this.tweens.add({ targets: plaque, scale: 1.08, duration: 120 });
       this.hovered = marker;
       this.showTip(p.lx, p.ly + 32, p.hint());
     });
     hit.on('pointerout', () => {
       paint(false);
- 
+
       this.tweens.add({ targets: plaque, scale: 1, duration: 120 });
       if (this.hovered === marker) this.hovered = null;
       this.tip.setVisible(false);
@@ -368,11 +376,11 @@ export class MenuScene extends Phaser.Scene {
       const zone = Phaser.Math.Between(0, 3);
       const x = zone === 0 ? Phaser.Math.Between(300, 1000)
         : zone === 1 ? Phaser.Math.Between(300, 1000)
-        : zone === 2 ? Phaser.Math.Between(30, 90)
-        : Phaser.Math.Between(1210, 1250);
+          : zone === 2 ? Phaser.Math.Between(30, 90)
+            : Phaser.Math.Between(1210, 1250);
       const y = zone === 0 ? Phaser.Math.Between(22, 56)
         : zone === 1 ? Phaser.Math.Between(655, 698)
-        : Phaser.Math.Between(110, 560);
+          : Phaser.Math.Between(110, 560);
       const spark = this.add.circle(x, y, 1.6, 0xffffff, 0).setDepth(7);
       this.tweens.add({
         targets: spark,

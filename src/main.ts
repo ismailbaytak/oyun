@@ -24,6 +24,7 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { AfkScene } from './scenes/AfkScene';
 import { AfkSetupScene } from './scenes/AfkSetupScene';
 import { SkillScene } from './scenes/SkillScene';
+import { ShopScene } from './scenes/ShopScene';
 installTextDefaults();
 
 const game = new Phaser.Game({
@@ -56,6 +57,7 @@ const game = new Phaser.Game({
     StarScene,
     SettingsScene,
     SkillScene,
+    ShopScene,
   ],
 });
 

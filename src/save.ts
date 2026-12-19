@@ -69,19 +69,31 @@ export interface BookReading {
   startedAt: number;
   endsAt: number;
 }
+export interface ShopOffer {
+  itemId: string;
+  count: number;
+  price: number; // toplam fiyat
+  sold: boolean;
+}
+
+export interface ShopState {
+  window: number; // stoğun ait olduğu 4 saatlik dilim
+  seen: number; // oyuncunun gördüğü son dilim (rozet için)
+  offers: ShopOffer[];
+}
 export interface SaveData {
   inventory: Record<string, number>; // malzemeler ve meyveler
   gold: number;
   unlocked: string[]; // açık karakterlerin kimlikleri
   stars: Record<string, number>;
-    skillMastery: Record<string, Record<string, SkillMasteryState>>; // kahraman -> yetenek -> ustalık
+  skillMastery: Record<string, Record<string, SkillMasteryState>>; // kahraman -> yetenek -> ustalık
   readings: BookReading[]; // devam eden kitap okumaları
   dungeons: Record<string, DungeonState>;
-   afk: AfkSession | null;
+  afk: AfkSession | null;
   equipment: EquipInstance[]; // sahip olunan ekipman parçaları
   loadouts: Record<string, Loadout>; // karakter id -> yuva -> ekipman uid
   levels: Record<string, LevelState>; // karakter id -> seviye durumu
-
+  shop: ShopState | null; // dükkan stoğu
   stageProgress: Record<string, number>; // harita id -> tamamlanan en yüksek bölüm
   lastTeam: string[];
   clears: Record<string, number>;
@@ -93,7 +105,7 @@ const empty = (): SaveData => ({
   gold: 0,
   unlocked: getStarterIds(),
   stars: {},
-    skillMastery: {},
+  skillMastery: {},
   readings: [],
   dungeons: {},
   afk: null,
@@ -103,6 +115,7 @@ const empty = (): SaveData => ({
   stageProgress: {},
   lastTeam: [],
   clears: {},
+  shop: null,
   settings: { sfx: true, music: true, autoSellLevel: 0 },
 });
 
@@ -187,8 +200,8 @@ export function writeSave(data: SaveData) {
 }
 
 // Düşen eşyaları ekler: ekipman parça olarak, diğerleri adet olarak
-export function addItems(drops: Record<string, number>) {
-  const save = loadSave();
+// Bir kayıt nesnesine eşya ekler (ekipman tek tek, diğerleri envantere sayı olarak)
+export function grantItems(save: SaveData, drops: Record<string, number>) {
   for (const [id, n] of Object.entries(drops)) {
     if (getItem(id)?.type === 'equipment') {
       for (let i = 0; i < n; i++) {
@@ -198,6 +211,11 @@ export function addItems(drops: Record<string, number>) {
       save.inventory[id] = (save.inventory[id] ?? 0) + n;
     }
   }
+}
+
+export function addItems(drops: Record<string, number>) {
+  const save = loadSave();
+  grantItems(save, drops);
   writeSave(save);
 }
 
@@ -302,7 +320,25 @@ export function parseSave(text: string): SaveData | null {
       }
     }
   }
-    const skillMastery: SaveData['skillMastery'] = {};
+  const skillMastery: SaveData['skillMastery'] = {};
+  let shop: SaveData['shop'] = null;
+  if (isRecord(payload.shop) && Array.isArray(payload.shop.offers)) {
+    const offers: ShopOffer[] = [];
+    for (const raw of payload.shop.offers) {
+      if (!isRecord(raw) || typeof raw.itemId !== 'string' || !getItem(raw.itemId)) continue;
+      offers.push({
+        itemId: raw.itemId,
+        count: Math.max(1, Math.floor(Number(raw.count) || 1)),
+        price: Math.max(0, Math.floor(Number(raw.price) || 0)),
+        sold: raw.sold === true,
+      });
+    }
+    const windowIndex = Number(payload.shop.window);
+    const seen = Number(payload.shop.seen);
+    if (offers.length > 0 && Number.isFinite(windowIndex)) {
+      shop = { window: windowIndex, seen: Number.isFinite(seen) ? seen : -1, offers };
+    }
+  }
   if (isRecord(payload.skillMastery)) {
     for (const [charId, bySkill] of Object.entries(payload.skillMastery)) {
       if (!isRecord(bySkill)) continue;
@@ -340,7 +376,7 @@ export function parseSave(text: string): SaveData | null {
       };
     }
   }
-    const afk = payload.afk;
+  const afk = payload.afk;
   if (isRecord(afk)) {
     const { mapId, stage, startedAt, endsAt, minutes, team } = afk;
     if (
