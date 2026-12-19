@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-export const GAME_TITLE = 'DUKTOR YOK MU DUKTOR';
+export const GAME_TITLE = 'Valkyraen';
 export const GAME_TAGLINE = 'Tur bazlı 3v3 savaş';
 
 export const FONT_TITLE = '"Cinzel", Georgia, serif';

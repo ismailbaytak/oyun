@@ -481,6 +481,6 @@ export function parseSave(text: string): SaveData | null {
       save.settings.autoSellLevel = Math.floor(settings.autoSellLevel);
     }
   }
-save.shop = shop;
+  save.shop = shop;
   return save;
 }
